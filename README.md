@@ -27,7 +27,7 @@ setup_wizard.py        Windows installer wizard (GovSchemesAI-Setup.exe)
 win_install.py         Shortcuts, Installed-apps entry, uninstall
 build_app.ps1          Builds dist\GovSchemesAI-Setup.exe
 android/               Android app (opens your deployed website)
-.github/workflows/     Builds the Android phone app on GitHub
+.github/workflows/     Builds the Android and iPhone apps on GitHub
 .streamlit/         Theme config and secrets template
 requirements.txt
 ```
@@ -63,6 +63,17 @@ The Android app opens your deployed Streamlit website full screen, so deploy the
 
 If the phone app is built without your address, the app asks for it on first launch and remembers it.
 To change it later, turn off internet, open the app and tap **Change website address**.
+
+## Phone app (iPhone)
+**Govt Schemes AI – Phone App (iPhone)** on the Release page opens the same website full screen, using the
+iPhone's own listening and voices for the voice assistant. The `ios/` folder holds the Swift app;
+`.github/workflows/ios-app.yml` builds it on GitHub's Macs (free for public repositories).
+
+Apple installs apps normally only from the App Store (that needs a paid Apple developer account). Free options:
+- **Sideloadly** (sideloadly.io) on a PC or Mac: drag the iPhone app file in, sign in with your free Apple ID,
+  press Start, then on the iPhone trust it under **Settings › General › VPN & Device Management** (and turn on
+  **Developer Mode** on iOS 16+). With a free Apple ID it must be refreshed every 7 days.
+- No install at all: open the website in Safari and tap **Share › Add to Home Screen**.
 
 ## Deploy with Git (Streamlit Community Cloud)
 1. Create a new GitHub repository and push this folder:
