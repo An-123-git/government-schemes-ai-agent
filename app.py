@@ -32,31 +32,32 @@ st.markdown("""
   #MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"], [data-testid="stSidebarCollapsedControl"] {display:none !important;}
   header[data-testid="stHeader"] {background: transparent; height: 0;}
   [data-testid="stElementToolbar"], [data-testid="StyledFullScreenButton"] {display: none !important;}
-  [data-testid="stImage"] img {border-radius: 50%; box-shadow: 0 4px 14px rgba(18,48,107,.22);}
+  [data-testid="stImage"] img {border-radius: 50%; box-shadow: 0 4px 16px rgba(0,0,0,.35);}
   [data-testid="stChatMessageAvatarCustom"] img, [data-testid="stChatMessage"] img {border-radius: 50%;}
   .block-container {padding-top: 1.2rem; padding-bottom: 2rem; max-width: 1280px;}
-  .brand-title {font-size: 26px; font-weight: 800; color: #12306B; line-height: 1.15; margin: 0;}
-  .brand-sub {font-size: 15px; color: #3c4658; margin-top: 4px;}
+  .brand-title {font-size: 26px; font-weight: 800; color: #FFFFFF; line-height: 1.15; margin: 0;}
+  .brand-sub {font-size: 15px; color: #C9D6F0; margin-top: 4px;}
   .tricolor {height: 4px; border-radius: 4px; margin: 10px 0 18px;
-             background: linear-gradient(90deg, #FF9933 0 33%, #ffffff 33% 66%, #138808 66% 100%);
-             box-shadow: 0 0 0 1px #e6e9ef inset;}
-  .kpi {background:#fff; border:1px solid #e3e7ee; border-radius:14px; padding:16px 18px; height:100%;}
-  .kpi .label {font-size:14px; color:#3c4658; font-weight:600;}
-  .kpi .value {font-size:34px; font-weight:800; color:#12306B; line-height:1.2; margin-top:4px;}
-  .kpi .note {font-size:14px; color:#3c4658;}
-  .card {background:#fff; border:1px solid #e3e7ee; border-radius:14px; padding:16px 18px; margin-bottom:12px;}
-  .card h4 {margin:0 0 6px; font-size:17px; color:#12306B;}
-  .card p {margin:4px 0; font-size:15px; color:#1A1F2B;}
+             background: linear-gradient(90deg, #FF9933 0 33%, #ffffff 33% 66%, #138808 66% 100%);}
+  .kpi {background:#163572; border:1px solid #2B4F92; border-radius:14px; padding:16px 18px; height:100%;}
+  .kpi .label {font-size:14px; color:#C9D6F0; font-weight:600;}
+  .kpi .value {font-size:34px; font-weight:800; color:#FFB366; line-height:1.2; margin-top:4px;}
+  .kpi .note {font-size:14px; color:#C9D6F0;}
+  .card {background:#163572; border:1px solid #2B4F92; border-radius:14px; padding:16px 18px; margin-bottom:12px;}
+  .card h4 {margin:0 0 6px; font-size:17px; color:#FFFFFF;}
+  .card p {margin:4px 0; font-size:15px; color:#E6ECF8;}
   .badge {display:inline-block; padding:2px 10px; border-radius:999px; font-size:13px; font-weight:700; margin-left:6px; vertical-align:middle;}
   .b-eligible {background:#E3F4E6; color:#0B6B2B;}
   .b-likely {background:#FFF1DB; color:#8A4B00;}
-  .b-cat {background:#EEF2FA; color:#12306B;}
-  .section-title {font-size:20px; font-weight:800; color:#12306B; margin:8px 0 10px;}
-  .credit {text-align:center; color:#12306B; font-weight:700; font-size:15px; padding:18px 0 6px;
-           border-top:1px solid #e3e7ee; margin-top:28px;}
-  .credit span {color:#3c4658; font-weight:500;}
-  .login-card {background:#fff; border:1px solid #e3e7ee; border-radius:18px; padding:26px 28px;}
-  div[data-testid="stChatMessage"] {background:#fff; border:1px solid #e3e7ee; border-radius:14px;}
+  .b-cat {background:#DCE5F7; color:#12306B;}
+  .section-title {font-size:20px; font-weight:800; color:#FFFFFF; margin:8px 0 10px;}
+  .credit {text-align:center; color:#FFB366; font-weight:700; font-size:15px; padding:18px 0 6px;
+           border-top:1px solid #2B4F92; margin-top:28px;}
+  .credit span {color:#C9D6F0; font-weight:500;}
+  .login-card {background:#163572; border:1px solid #2B4F92; border-radius:18px; padding:26px 28px;}
+  div[data-testid="stChatMessage"] {background:#163572; border:1px solid #2B4F92; border-radius:14px;}
+  button[role="radio"][aria-checked="true"] {background:#138808 !important; border-color:#138808 !important;}
+  button[role="radio"][aria-checked="true"] * {color:#FFFFFF !important;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -221,12 +222,12 @@ def page_dashboard(user, res):
               .sort_values("Schemes", ascending=False))
         base = alt.Chart(df).encode(
             y=alt.Y("category:N", sort="-x", title=None, axis=alt.Axis(labelFontSize=13, labelLimit=200)),
-            x=alt.X("Schemes:Q", title=None, axis=alt.Axis(tickMinStep=1, grid=True, gridColor="#eef0f4",
+            x=alt.X("Schemes:Q", title=None, axis=alt.Axis(tickMinStep=1, grid=True, gridColor="#2B4F92",
                                                             labelFontSize=12)),
             tooltip=[alt.Tooltip("category:N", title="Category"), alt.Tooltip("Schemes:Q", title="Schemes")],
         )
-        bars = base.mark_bar(color="#1F4E9C", cornerRadiusEnd=4, size=18)
-        labels = base.mark_text(align="left", dx=6, fontSize=13, fontWeight="bold", color="#1A1F2B").encode(
+        bars = base.mark_bar(color="#FF9933", cornerRadiusEnd=4, size=18)
+        labels = base.mark_text(align="left", dx=6, fontSize=13, fontWeight="bold", color="#FFFFFF").encode(
             text="Schemes:Q")
         st.altair_chart((bars + labels).properties(height=max(160, 34 * len(df))).configure_view(strokeWidth=0),
                         use_container_width=True)
