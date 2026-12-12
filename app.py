@@ -58,8 +58,8 @@ st.markdown("""
   div[data-testid="stChatMessage"] {background:#163572; border:1px solid #2B4F92; border-radius:14px;}
   button[role="radio"][aria-checked="true"] {background:#138808 !important; border-color:#138808 !important;}
   button[role="radio"][aria-checked="true"] * {color:#FFFFFF !important;}
-  button[role="tab"] p {font-size:16px; font-weight:700;}
-  button[role="tab"][aria-selected="true"] p {color:#FFB366 !important;}
+  [role="tab"] p {font-size:16px; font-weight:700;}
+  [role="tab"][aria-selected="true"], [role="tab"][aria-selected="true"] * {color:#FFB366 !important;}
   div[data-baseweb="tab-highlight"] {background-color:#FFB366 !important;}
 </style>
 """, unsafe_allow_html=True)
