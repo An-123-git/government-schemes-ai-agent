@@ -15,6 +15,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 import languages as L
+import bhashini
 
 _component = components.declare_component(
     "voice_assistant", path=os.path.join(os.path.dirname(os.path.abspath(__file__)), "voice_component"))
@@ -135,6 +136,14 @@ def _server_tts(text: str, lang: str) -> str | None:
         return None
 
 
+@st.cache_data(show_spinner=False, max_entries=200)
+def _bhashini_tts(text: str, lang_key: str) -> str | None:
+    try:
+        return bhashini.tts(text, lang_key)
+    except Exception:
+        return None
+
+
 def _device_has_voice(code: str) -> bool:
     caps = st.session_state.get("voice_caps")
     if not caps:
@@ -161,14 +170,24 @@ def voice_bar(listen_key: str, reply_key: str, last_reply: str | None, autospeak
     labels = dict(BUTTONS.get(listen.key, BUTTONS["English"]))
     start, end, thinking, speaking = MORE_LABELS.get(listen.key, MORE_LABELS["English"])
     labels.update({"start": start, "end": end, "thinking": thinking, "speakingNow": speaking})
+    caps = st.session_state.get("voice_caps") or {}
+    # Listening: the device's own engine for languages it knows; Bhashini records and transcribes the rest
+    device_stt = caps.get("stt", True)
+    record = (not listen.native_speech or not device_stt) and bhashini.code_for(listen.key, "asr") is not None
     say = None
     if last_reply:
         text = speakable(last_reply)
         sid = hashlib.sha1(f"{speak_lang.key}|{text}".encode()).hexdigest()[:16]
         say = {"id": sid, "text": text, "lang": speak_lang.voice}
-        if not _device_has_voice(speak_lang.voice) and speak_lang.gtts:
-            say["audio"] = _server_tts(text, speak_lang.gtts)
-    val = _component(lang=listen.stt, say=say, autospeak=autospeak, labels=labels, key=key, default=None)
+        own_voice = speak_lang.native_speech and _device_has_voice(speak_lang.voice)
+        if not own_voice and bhashini.code_for(speak_lang.key, "tts"):
+            audio = _bhashini_tts(text, speak_lang.key)                  # native Bhashini voice
+            if audio:
+                say.update(audio=audio, mime="audio/wav")
+        if "audio" not in say and not _device_has_voice(speak_lang.voice) and speak_lang.gtts:
+            say.update(audio=_server_tts(text, speak_lang.gtts), mime="audio/mpeg")
+    val = _component(lang=listen.stt, listen_mode="record" if record else "device", say=say,
+                     autospeak=autospeak, labels=labels, key=key, default=None)
     if not isinstance(val, dict) or val.get("id") == st.session_state.get("voice_last_id"):
         return None, None
     st.session_state.voice_last_id = val.get("id")
@@ -181,5 +200,12 @@ def voice_bar(listen_key: str, reply_key: str, last_reply: str | None, autospeak
         return "start", None
     if val.get("kind") == "speech":
         words = (val.get("text") or "").strip()
+        return ("speech", words) if words else (None, None)
+    if val.get("kind") == "audio":       # recorded speech: Bhashini turns it into text
+        try:
+            words = bhashini.asr(val.get("wav", ""), listen.key, int(val.get("rate") or 16000))
+        except Exception as e:
+            st.toast(f"Couldn't understand the recording ({type(e).__name__}). Please try again.")
+            return None, None
         return ("speech", words) if words else (None, None)
     return None, None

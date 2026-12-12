@@ -19,6 +19,7 @@ import sys
 import schemes
 import scheme_help
 import languages
+import bhashini
 import memory
 import agent
 import voice
@@ -29,7 +30,7 @@ def _reload_changed_modules():
     """Streamlit re-runs app.py on every update but keeps imported modules in memory. After a new
     version is deployed, reload any helper file that changed on disk, so old and new code never mix."""
     seen = getattr(sys, "_haq_module_mtimes", {})
-    for mod in (schemes, scheme_help, languages, memory, agent, voice):      # dependencies first
+    for mod in (schemes, scheme_help, languages, bhashini, memory, agent, voice):      # dependencies first
         try:
             mtime = os.path.getmtime(mod.__file__)
         except OSError:
@@ -339,7 +340,10 @@ def page_chat(user, res):
     bits = [f"Talking in **{L.label(voice_lang)}**" + (" (detected)" if picked == AUTO and prof.get("_voice_language") else ""),
             f"chat replies in **{chat_lang}**"]
     if not vl.native_speech:
-        bits.append(f"voice uses the nearest available speech engine for {vl.key}")
+        if voice.bhashini.code_for(vl.key, "asr") or voice.bhashini.code_for(vl.key, "tts"):
+            bits.append(f"native {vl.key} speech by Bhashini")
+        else:
+            bits.append(f"voice uses the nearest available speech engine for {vl.key}")
     caption = " · ".join(bits) + "."
     if client is None and (voice_lang != "English" or chat_lang != "English"):
         caption += (" Replies in Indian languages need the AI service (an ANTHROPIC_API_KEY secret); until then "
@@ -359,7 +363,9 @@ def page_chat(user, res):
     if event == "start":         # "Start talking": greet the person aloud
         known = picked != AUTO or prof.get("_voice_language") or voice.device_language()
         if known:
-            msg, st.session_state.last_reply_lang = voice.greeting(voice_lang, user["name"], translate), voice_lang
+            msg = voice.greeting(voice_lang, user["name"], translate)
+            ready = voice_lang in voice.GREETINGS or translate is not None
+            st.session_state.last_reply_lang = voice_lang if ready else "English"
         else:                    # language not known yet: ask which one (they can just say "Telugu")
             msg, st.session_state.last_reply_lang = voice.ASK_LANGUAGE.format(name=user["name"].split()[0]), "English"
         memory.add_message(user["key"], "assistant", msg)

@@ -12,6 +12,7 @@ import android.app.DownloadManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.Manifest;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -25,6 +26,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
+import android.webkit.PermissionRequest;
 import android.webkit.URLUtil;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -56,6 +58,8 @@ public class MainActivity extends Activity {
     private String homeUrl;
     private String fallbackUrl;
     private VoiceBridge voiceBridge;
+    private PermissionRequest pendingMicRequest;
+    private static final int PAGE_MIC_REQUEST = 4022;
     private String homeHost;
 
     private static final String PLACEHOLDER = "your-app.streamlit.app";
@@ -167,6 +171,29 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                // Our own website may record the voice (for Bhashini speech recognition); nothing else may.
+                runOnUiThread(() -> {
+                    Uri origin = request.getOrigin();
+                    boolean ours = origin != null && homeHost != null && homeHost.equals(origin.getHost());
+                    boolean wantsMic = false;
+                    for (String r : request.getResources()) {
+                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) wantsMic = true;
+                    }
+                    if (!ours || !wantsMic) {
+                        request.deny();
+                        return;
+                    }
+                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                    } else {
+                        pendingMicRequest = request;
+                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, PAGE_MIC_REQUEST);
+                    }
+                });
+            }
+
             @Override
             public void onProgressChanged(WebView view, int progress) {
                 if (progress >= 90 && splash.getVisibility() == View.VISIBLE) {
@@ -371,8 +398,14 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
+        boolean granted = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
         if (requestCode == VoiceBridge.MIC_REQUEST && voiceBridge != null) {
-            voiceBridge.onPermissionResult(results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED);
+            voiceBridge.onPermissionResult(granted);
+        }
+        if (requestCode == PAGE_MIC_REQUEST && pendingMicRequest != null) {
+            if (granted) pendingMicRequest.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            else pendingMicRequest.deny();
+            pendingMicRequest = null;
         }
     }
 
