@@ -1,0 +1,23 @@
+name: GovSchemesAI
+options:
+  bundleIdPrefix: com.anishcodelab
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  GovSchemesAI:
+    type: application
+    platform: iOS
+    sources: [GovSchemesAI]
+    settings:
+      base:
+        PRODUCT_NAME: GovSchemesAI
+        PRODUCT_BUNDLE_IDENTIFIER: com.anishcodelab.govschemes
+        MARKETING_VERSION: "1.4.0"
+        CURRENT_PROJECT_VERSION: "6"
+        INFOPLIST_FILE: GovSchemesAI/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
