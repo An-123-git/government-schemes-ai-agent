@@ -446,6 +446,8 @@ def page_history(user):
                     st.divider()
 
     st.markdown('<div class="section-title">Your data</div>', unsafe_allow_html=True)
+    st.caption("Saved securely in the online database, so it is kept even when the server restarts."
+               if memory.USING_POSTGRES else "Saved on this device.")
     c1, c2 = st.columns(2)
     with c1:
         if st.button("Clear chat history (keep profile)", use_container_width=True):

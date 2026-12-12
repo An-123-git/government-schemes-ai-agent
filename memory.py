@@ -1,5 +1,10 @@
-"""Persistent memory: each person (by name + PIN) keeps their profile and full chat history in SQLite,
-so everything is still there after the browser or app is closed."""
+"""Persistent memory: each person (by name + PIN) keeps their profile and full chat history,
+so everything is still there after the browser or app is closed.
+
+Storage:
+- If a DATABASE_URL is set (environment variable or Streamlit secret), everything is saved in that
+  online PostgreSQL database (for example a free Neon database), so it survives server restarts.
+- Otherwise it uses a local SQLite file (the Windows app and local runs)."""
 from __future__ import annotations
 
 import hashlib
@@ -8,29 +13,98 @@ import os
 import re
 import secrets
 import sqlite3
+import threading
 from contextlib import contextmanager
 from datetime import datetime
 
 DB_PATH = os.environ.get("HAQ_DB_PATH", os.path.join(os.path.dirname(__file__), "data", "haq_memory.db"))
 
 
-def _conn():
+def _database_url() -> str:
+    url = os.environ.get("DATABASE_URL", "").strip()
+    if not url:
+        try:
+            import streamlit as st
+            url = str(st.secrets.get("DATABASE_URL", "")).strip()
+        except Exception:
+            url = ""
+    return url
+
+
+DATABASE_URL = _database_url()
+USING_POSTGRES = DATABASE_URL.startswith(("postgres://", "postgresql://"))
+
+_SCHEMA = [
+    """CREATE TABLE IF NOT EXISTS users (
+        user_key TEXT PRIMARY KEY, display_name TEXT NOT NULL, pin_salt TEXT NOT NULL, pin_hash TEXT NOT NULL,
+        profile TEXT NOT NULL DEFAULT '{}', pending_field TEXT, created_at TEXT NOT NULL, last_seen TEXT NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS messages (
+        id {id_col}, user_key TEXT NOT NULL, role TEXT NOT NULL,
+        content TEXT NOT NULL, created_at TEXT NOT NULL)""",
+    "CREATE INDEX IF NOT EXISTS idx_msg_user ON messages(user_key, id)",
+]
+
+
+class _PgCursor:
+    """Lets the same '?' queries run on PostgreSQL."""
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def execute(self, sql: str, params=()):
+        return self._conn.execute(sql.replace("?", "%s"), params)
+
+
+_pg_conn = None
+_pg_lock = threading.Lock()
+_pg_ready = False
+
+
+def _pg_connect():
+    global _pg_conn, _pg_ready
+    import psycopg
+    from psycopg.rows import dict_row
+    if _pg_conn is None or _pg_conn.closed or _pg_conn.broken:
+        _pg_conn = psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=15)
+    if not _pg_ready:
+        for q in _SCHEMA:
+            _pg_conn.execute(q.replace("{id_col}", "BIGSERIAL PRIMARY KEY"))
+        _pg_conn.commit()
+        _pg_ready = True
+    return _pg_conn
+
+
+def _sqlite_conn():
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     c = sqlite3.connect(DB_PATH, check_same_thread=False)
     c.row_factory = sqlite3.Row
-    c.execute("""CREATE TABLE IF NOT EXISTS users (
-        user_key TEXT PRIMARY KEY, display_name TEXT NOT NULL, pin_salt TEXT NOT NULL, pin_hash TEXT NOT NULL,
-        profile TEXT NOT NULL DEFAULT '{}', pending_field TEXT, created_at TEXT NOT NULL, last_seen TEXT NOT NULL)""")
-    c.execute("""CREATE TABLE IF NOT EXISTS messages (
-        id INTEGER PRIMARY KEY AUTOINCREMENT, user_key TEXT NOT NULL, role TEXT NOT NULL,
-        content TEXT NOT NULL, created_at TEXT NOT NULL)""")
-    c.execute("CREATE INDEX IF NOT EXISTS idx_msg_user ON messages(user_key, id)")
+    for q in _SCHEMA:
+        c.execute(q.replace("{id_col}", "INTEGER PRIMARY KEY AUTOINCREMENT"))
     return c
 
 
 @contextmanager
 def _db():
-    c = _conn()
+    if USING_POSTGRES:
+        with _pg_lock:
+            for attempt in (1, 2):
+                try:
+                    conn = _pg_connect()
+                    break
+                except Exception:
+                    if attempt == 2:
+                        raise
+            try:
+                yield _PgCursor(conn)
+                conn.commit()
+            except Exception:
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
+                raise
+        return
+    c = _sqlite_conn()
     try:
         yield c
         c.commit()
@@ -106,11 +180,10 @@ def get_messages(key: str, limit: int | None = None) -> list[dict]:
 
 def stats(key: str) -> dict:
     with _db() as c:
-        r = c.execute("SELECT COUNT(*) n, MIN(created_at) first, MAX(created_at) last FROM messages "
-                      "WHERE user_key=?", (key,)).fetchone()
-        days = c.execute("SELECT COUNT(DISTINCT substr(created_at,1,10)) FROM messages WHERE user_key=?",
-                         (key,)).fetchone()[0]
-    return {"messages": r["n"], "first": r["first"], "last": r["last"], "days": days}
+        r = c.execute("SELECT COUNT(*) AS n, MIN(created_at) AS first_at, MAX(created_at) AS last_at, "
+                      "COUNT(DISTINCT substr(created_at,1,10)) AS days FROM messages WHERE user_key=?",
+                      (key,)).fetchone()
+    return {"messages": r["n"], "first": r["first_at"], "last": r["last_at"], "days": r["days"]}
 
 
 def clear_chat(key: str):
