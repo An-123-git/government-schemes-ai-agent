@@ -18,16 +18,18 @@ import sys
 
 import schemes
 import scheme_help
+import languages
 import memory
 import agent
 import voice
+import languages as L
 
 
 def _reload_changed_modules():
     """Streamlit re-runs app.py on every update but keeps imported modules in memory. After a new
     version is deployed, reload any helper file that changed on disk, so old and new code never mix."""
     seen = getattr(sys, "_haq_module_mtimes", {})
-    for mod in (schemes, scheme_help, memory, agent, voice):      # dependencies first
+    for mod in (schemes, scheme_help, languages, memory, agent, voice):      # dependencies first
         try:
             mtime = os.path.getmtime(mod.__file__)
         except OSError:
@@ -314,17 +316,36 @@ def page_chat(user, res):
         history = memory.get_messages(user["key"])
 
     st.markdown('<div class="section-title">Chat Assistant</div>', unsafe_allow_html=True)
-    st.write("Type or talk in your own language. Everything you share is saved to your profile, so you "
-             "never have to repeat yourself.")
+    st.write("Talk to me in your own language, any of India's 22 languages, and I'll talk back in it. "
+             "Typed chat is in English; ask me any time to chat in your language.")
+    prof = dict(user["profile"])
     lc, sc = st.columns([2, 1], vertical_alignment="bottom")
-    langs = list(voice.LANGUAGES)
-    language = lc.selectbox("Language / भाषा", langs, key="language")
+    AUTO = "Auto-detect (recommended)"
+    options = [AUTO] + [l.key for l in L.LANGS]
+    picked = lc.selectbox("Voice language", options, key="voice_pick",
+                          format_func=lambda k: k if k == AUTO else L.label(k))
     autospeak = sc.toggle("Speak replies aloud", value=True, key="autospeak")
-    lang_name = voice.LANGUAGES[language][2]
+
+    # The person's own language: picked > detected/remembered > phone's language > English
+    if picked != AUTO:
+        voice_lang = picked
+    else:
+        voice_lang = prof.get("_voice_language") or voice.device_language() or "English"
+    chat_lang = prof.get("_chat_language") or "English"
+    reply_lang = st.session_state.get("last_reply_lang", chat_lang)
+
     note = st.empty()        # fixed slots keep the microphone in the same place, so it is not rebuilt
-    if lang_name != "English" and client is None:
-        note.info(f"Replies in {lang_name} need the AI service (an ANTHROPIC_API_KEY secret). Until it is "
-                  f"added, you can speak in {lang_name} but replies come in English.")
+    vl = L.get(voice_lang)
+    bits = [f"Talking in **{L.label(voice_lang)}**" + (" (detected)" if picked == AUTO and prof.get("_voice_language") else ""),
+            f"chat replies in **{chat_lang}**"]
+    if not vl.native_speech:
+        bits.append(f"voice uses the nearest available speech engine for {vl.key}")
+    caption = " · ".join(bits) + "."
+    if client is None and (voice_lang != "English" or chat_lang != "English"):
+        caption += (" Replies in Indian languages need the AI service (an ANTHROPIC_API_KEY secret); until then "
+                    "replies are in English.")
+    note.caption(caption)
+
     chat = st.container()
     with chat:
         for m in history[-60:]:
@@ -332,33 +353,69 @@ def page_chat(user, res):
                 st.markdown(m["content"])
 
     last_reply = next((m["content"] for m in reversed(history) if m["role"] == "assistant"), None)
-    event, spoken = voice.voice_bar(language, last_reply, autospeak and st.session_state.pop("fresh_reply", False))
-    if event == "start":         # "Start talking": greet the person aloud in their language
-        memory.add_message(user["key"], "assistant", voice.greeting(language, user["name"]))
+    event, spoken = voice.voice_bar(voice_lang, reply_lang, last_reply,
+                                    autospeak and st.session_state.pop("fresh_reply", False))
+    translate = (lambda t, lang: agent.translate(client, t, lang)) if client is not None else None
+    if event == "start":         # "Start talking": greet the person aloud
+        known = picked != AUTO or prof.get("_voice_language") or voice.device_language()
+        if known:
+            msg, st.session_state.last_reply_lang = voice.greeting(voice_lang, user["name"], translate), voice_lang
+        else:                    # language not known yet: ask which one (they can just say "Telugu")
+            msg, st.session_state.last_reply_lang = voice.ASK_LANGUAGE.format(name=user["name"].split()[0]), "English"
+        memory.add_message(user["key"], "assistant", msg)
         st.session_state.fresh_reply = True
         st.rerun()
+
     typed = st.chat_input("Type your message, e.g. 'I am a farmer with 3 acres'")
     text = typed or spoken
     if text:
         memory.add_message(user["key"], "user", text)
+        # Work out languages from what they said
+        asked = L.requested_language(text)
+        seen = L.detect_language(text)
+        if asked and spoken:       # said by voice: change the voice language
+            if picked == AUTO:
+                prof["_voice_language"] = voice_lang = asked
+        elif asked:                # typed: change the chat language (and their own language, if not English)
+            prof["_chat_language"] = chat_lang = asked
+            if picked == AUTO and asked != "English":
+                prof["_voice_language"] = voice_lang = asked
+        elif seen and picked == AUTO:
+            prof["_voice_language"] = voice_lang = seen
+        reply_lang = voice_lang if spoken else chat_lang
+
         with chat, st.chat_message("user"):
             st.markdown(text)
         with chat, st.chat_message("assistant", avatar=LOGO):
             with st.spinner("Checking schemes..."):
-                reply, profile, pending = None, user["profile"], user["pending_field"]
-                if client is not None:
+                reply, profile, pending = None, prof, user["pending_field"]
+                only_asked = asked and len(text.split()) <= 3
+                if only_asked:   # they just named a language: greet them in it
+                    reply = voice.greeting(reply_lang, user["name"], translate)
+                    if reply_lang not in voice.GREETINGS and translate is None:
+                        reply_lang = "English"
+                elif client is not None:
                     try:
-                        u = {**user, "previous_visit": st.session_state.get("previous_visit")}
-                        reply, profile, pending = agent.claude_reply(client, u, history, text,
-                                                                     language=lang_name, voice=bool(spoken))
+                        u = {**user, "profile": prof, "previous_visit": st.session_state.get("previous_visit")}
+                        reply, profile, pending = agent.claude_reply(client, u, history, text, language=reply_lang,
+                                                                     voice=bool(spoken), user_language=voice_lang)
+                        reply, tagged = agent.split_lang_tag(reply)
+                        if tagged in L.BY_KEY and tagged != "English" and picked == AUTO and not asked:
+                            profile["_voice_language"] = tagged   # e.g. Telugu typed in English letters
                     except Exception as e:  # network / key / rate-limit problems: fall back to guided mode
                         st.toast(f"AI service unavailable, using guided mode ({type(e).__name__}).")
+                        reply = None
                 if reply is None:
                     guided = agent.guided_spoken if spoken else agent.guided_reply
-                    reply, profile, pending = guided(user["name"], user["profile"], user["pending_field"], text)
+                    reply, profile, pending = guided(user["name"], prof, user["pending_field"], text)
+                    reply_lang = "English"        # the built-in replies are English only
+                for k in ("_voice_language", "_chat_language"):
+                    if k in prof and k not in profile:
+                        profile[k] = prof[k]
             st.markdown(reply)
         memory.save_profile(user["key"], profile, pending)
         memory.add_message(user["key"], "assistant", reply)
+        st.session_state.last_reply_lang = reply_lang
         st.session_state.fresh_reply = True
         st.rerun()
 
@@ -428,6 +485,7 @@ def page_profile(user):
                 continue
             new[f] = {"Yes": True, "No": False}.get(v, v) if isinstance(v, str) else v
         res = S.check(new)
+        new = {**{k: v for k, v in user["profile"].items() if k.startswith("_")}, **new}   # keep language settings
         memory.save_profile(user["key"], new, res["ask_next"][0]["field"] if res["ask_next"] else None)
         st.success(f"Saved. You now qualify for {len(res['eligible'])} scheme(s) and may qualify for "
                    f"{len(res['likely'])} more. See the Dashboard.")

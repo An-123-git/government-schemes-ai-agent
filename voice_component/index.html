@@ -70,7 +70,7 @@
     var v = voicesList();
     if (!force && v.length === 0) return;          // voices load a little later; try again
     reported = true;
-    setValue({ kind: "caps", id: nonce(), voices: v, android: !!A, stt: !!(A || SR) });
+    setValue({ kind: "caps", id: nonce(), voices: v, android: !!A, stt: !!(A || SR), nav: (navigator.languages || [navigator.language || ""]).slice(0, 5) });
   }
 
   // ---- listening

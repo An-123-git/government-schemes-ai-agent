@@ -41,9 +41,9 @@ jobs:
         run: gradle assembleRelease -PappUrl="$APP_URL" --no-daemon
 
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk GovSchemesAI.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk Govt-Schemes-AI-Phone-App-Android.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GovSchemesAI-Android-APK
-          path: GovSchemesAI.apk
+          name: Govt-Schemes-AI-Phone-App-Android
+          path: Govt-Schemes-AI-Phone-App-Android.apk

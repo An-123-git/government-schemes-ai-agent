@@ -381,17 +381,46 @@ def _run_tool(name, args, state):
     return json.dumps({"error": f"unknown tool {name}"})
 
 
+def translate(client, text: str, language: str) -> str:
+    """Short translation into an Indian language (used for greetings)."""
+    resp = client.messages.create(
+        model=MODEL, max_tokens=1500,
+        system="Translate the user's text into the requested language, in its usual script, in warm, everyday "
+               "spoken style. Reply with the translation only.",
+        messages=[{"role": "user", "content": f"Language: {language}\n\n{text}"}],
+    )
+    return "".join(b.text for b in resp.content if b.type == "text").strip() or text
+
+
+_LANG_TAG = re.compile(r"\s*\[\[lang:\s*([A-Za-z ]+)\]\]\s*$")
+
+
+def split_lang_tag(reply: str):
+    """The AI ends each reply with [[lang: X]], the language the user wrote or spoke in."""
+    m = _LANG_TAG.search(reply or "")
+    if not m:
+        return reply, None
+    return reply[:m.start()].rstrip(), m.group(1).strip().title()
+
+
 def claude_reply(client, user: dict, history: list[dict], text: str, language: str | None = None,
-                 voice: bool = False):
+                 voice: bool = False, user_language: str | None = None):
     """Returns (reply_markdown, new_profile, new_pending_field). Raises anthropic errors to the caller."""
     state = {"profile": dict(user["profile"]), "pending": user.get("pending_field")}
     context = (f"User's name: {user['name']}. First visit: {user['created_at']}. "
                f"Previous visit: {user.get('previous_visit') or 'this is their first visit'}.\n"
                f"Saved profile: {json.dumps(state['profile'], ensure_ascii=False)}")
-    if language:
-        context += (f"\nThe user chose {language} as their language. Always reply in {language}, written in "
-                    f"its own script, even if they write or speak in another language. Keep scheme names "
-                    f"recognisable (you may add the English name in brackets).")
+    reply_in = language or "English"
+    context += (f"\nThe person's own language: {user_language or 'not known yet'}.\n"
+                f"Reply language for this message: {reply_in}. Write your whole reply in {reply_in}, in its usual "
+                f"script, even if the message is in another language. Keep scheme names recognisable (you may add "
+                f"the English name in brackets).")
+    if not voice:
+        context += ("\nThis is typed chat, which is in English by default. If the person asks you to chat in "
+                    "another language, do it.")
+    context += ("\nAt the very end of every reply, on its own line, add [[lang: X]] where X is the English name of "
+                "the language the person's latest message is in (e.g. Telugu, Hindi, English). If they typed an "
+                "Indian language in English letters (e.g. 'naaku 45 years'), give that Indian language.")
     if voice:
         context += "\n" + VOICE_STYLE
 

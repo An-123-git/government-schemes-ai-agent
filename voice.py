@@ -14,6 +14,8 @@ import re
 import streamlit as st
 import streamlit.components.v1 as components
 
+import languages as L
+
 _component = components.declare_component(
     "voice_assistant", path=os.path.join(os.path.dirname(os.path.abspath(__file__)), "voice_component"))
 
@@ -86,10 +88,25 @@ GREETINGS = {
 }
 
 
-def greeting(language: str, full_name: str) -> str:
-    lang_name = LANGUAGES[language][2]
+BUTTONS = {v[2]: v[3] for v in LANGUAGES.values()}          # button labels by language name
+
+ASK_LANGUAGE = ("Namaste {name} ji! I'm your government schemes helper. Which language would you like to talk "
+                "in? Just say its name, like Telugu, Tamil, Hindi, Bengali, Marathi, or English.")
+
+
+def greeting(lang_key: str, full_name: str, translate=None) -> str:
+    """Spoken greeting in the person's language. `translate(text, language)` (the AI) fills in languages
+    that have no ready-made greeting."""
     first = (full_name or "").split()[0] if full_name else ""
-    return GREETINGS.get(lang_name, GREETINGS["English"]).format(name=first).replace("  ", " ")
+    if lang_key in GREETINGS:
+        return GREETINGS[lang_key].format(name=first).replace("  ", " ")
+    english = GREETINGS["English"].format(name=first)
+    if translate:
+        try:
+            return translate(english, lang_key)
+        except Exception:
+            pass
+    return english
 
 
 def speakable(markdown: str, limit: int = 1200) -> str:
@@ -126,28 +143,40 @@ def _device_has_voice(code: str) -> bool:
     return any(str(v).replace("_", "-").split("-")[0].lower() == base for v in caps.get("voices", []))
 
 
-def voice_bar(language: str, last_reply: str | None, autospeak: bool, key: str = "voice"):
-    """Draws the voice controls. Returns ("speech", words), ("start", None) or (None, None)."""
-    code, gtts_code, lang_name, labels = LANGUAGES[language]
-    start, end, thinking, speaking = MORE_LABELS.get(lang_name, MORE_LABELS["English"])
-    labels = {**labels, "start": start, "end": end, "thinking": thinking, "speakingNow": speaking}
+def device_language() -> str | None:
+    """The phone's or browser's own language, if it is one of ours (from navigator.languages)."""
+    caps = st.session_state.get("voice_caps") or {}
+    for tag in caps.get("nav", []) or []:
+        base = str(tag).split("-")[0].lower()
+        for lang in L.LANGS:
+            if lang.native_speech and lang.stt.split("-")[0] == base and lang.key != "English":
+                return lang.key
+    return None
+
+
+def voice_bar(listen_key: str, reply_key: str, last_reply: str | None, autospeak: bool, key: str = "voice"):
+    """Draws the voice controls. Listens in `listen_key`; speaks the last reply in `reply_key`.
+    Returns ("speech", words), ("start", None) or (None, None)."""
+    listen, speak_lang = L.get(listen_key), L.get(reply_key)
+    labels = dict(BUTTONS.get(listen.key, BUTTONS["English"]))
+    start, end, thinking, speaking = MORE_LABELS.get(listen.key, MORE_LABELS["English"])
+    labels.update({"start": start, "end": end, "thinking": thinking, "speakingNow": speaking})
     say = None
     if last_reply:
         text = speakable(last_reply)
-        sid = hashlib.sha1(f"{language}|{text}".encode()).hexdigest()[:16]
-        say = {"id": sid, "text": text, "lang": code}
-        if not _device_has_voice(code):
-            say["audio"] = _server_tts(text, gtts_code)
-    val = _component(lang=code, say=say, autospeak=autospeak, labels=labels, key=key, default=None)
+        sid = hashlib.sha1(f"{speak_lang.key}|{text}".encode()).hexdigest()[:16]
+        say = {"id": sid, "text": text, "lang": speak_lang.voice}
+        if not _device_has_voice(speak_lang.voice) and speak_lang.gtts:
+            say["audio"] = _server_tts(text, speak_lang.gtts)
+    val = _component(lang=listen.stt, say=say, autospeak=autospeak, labels=labels, key=key, default=None)
     if not isinstance(val, dict) or val.get("id") == st.session_state.get("voice_last_id"):
         return None, None
     st.session_state.voice_last_id = val.get("id")
     if val.get("kind") == "caps":
         st.session_state.voice_caps = val
-        if say and "audio" not in say and not _device_has_voice(code):
+        if say and "audio" not in say and speak_lang.gtts and not _device_has_voice(speak_lang.voice):
             st.session_state.fresh_reply = autospeak
-            st.rerun()                   # device has no voice for this language: redraw with server audio
-        return None, None
+        st.rerun()                       # redraw with what this device can do (voices, its language)
     if val.get("kind") == "start":
         return "start", None
     if val.get("kind") == "speech":
