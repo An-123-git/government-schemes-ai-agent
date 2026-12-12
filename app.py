@@ -13,10 +13,35 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-import agent
+import importlib
+import sys
+
+import schemes
+import scheme_help
 import memory
+import agent
 import voice
-import schemes as S
+
+
+def _reload_changed_modules():
+    """Streamlit re-runs app.py on every update but keeps imported modules in memory. After a new
+    version is deployed, reload any helper file that changed on disk, so old and new code never mix."""
+    seen = getattr(sys, "_haq_module_mtimes", {})
+    for mod in (schemes, scheme_help, memory, agent, voice):      # dependencies first
+        try:
+            mtime = os.path.getmtime(mod.__file__)
+        except OSError:
+            continue
+        if seen.get(mod.__name__) != mtime:
+            if mod.__name__ in seen or not getattr(mod, "_haq_fresh", False):
+                importlib.reload(mod)
+            mod._haq_fresh = True
+            seen[mod.__name__] = mtime
+    sys._haq_module_mtimes = seen
+
+
+_reload_changed_modules()
+S = schemes
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 LOGO = os.path.join(APP_DIR, "images", "logo_round.png")
