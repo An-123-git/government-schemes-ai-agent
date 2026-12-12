@@ -51,8 +51,7 @@ after the app is closed (and after uninstalling).
 
 ## Phone app (Android)
 **Install on your phone:** open the latest Release on GitHub, tap
-**Govt-Schemes-AI-Phone-App-Android.apk**, then tap **Install** (allow "Install unknown apps" if asked).
-The file must end in `.apk`: that is the only kind of file Android installs apps from.
+**Govt Schemes AI – Phone App (Android)**, then tap **Install** (allow "Install unknown apps" if asked).
 
 ### Build it yourself
 The Android app opens your deployed Streamlit website full screen, so deploy the website first.
@@ -60,7 +59,7 @@ The Android app opens your deployed Streamlit website full screen, so deploy the
 2. On GitHub open **Actions › Build Android app › Run workflow**, paste your website address
    (e.g. `https://your-app.streamlit.app`) and run it.
 3. When it finishes (about 5 minutes), open the run and download **Govt-Schemes-AI-Phone-App-Android**.
-4. Unzip it, copy `Govt-Schemes-AI-Phone-App-Android.apk` to your phone and open it (allow "Install unknown apps").
+4. Unzip it, copy the phone app file to your phone and open it (allow "Install unknown apps").
 
 If the APK is built without your address, the app asks for it on first launch and remembers it.
 To change it later, turn off internet, open the app and tap **Change website address**.
