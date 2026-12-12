@@ -43,7 +43,10 @@ import android.widget.Toast;
 public class MainActivity extends Activity {
 
     private static final int NAVY = Color.parseColor("#12306B");
-    private static final int GREY = Color.parseColor("#5A6476");
+    private static final int GREY = Color.parseColor("#C9D6F0");
+    private static final int BG = Color.parseColor("#0E2552");
+    private static final int GREEN = Color.parseColor("#138808");
+    private static final int SAFFRON = Color.parseColor("#FFB366");
 
     private WebView web;
     private View splash;
@@ -58,7 +61,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences("app", MODE_PRIVATE);
-        String saved = prefs.getString("url", BuildConfig.APP_URL);
+        String saved = isRealUrl(BuildConfig.APP_URL) ? BuildConfig.APP_URL : prefs.getString("url", "");
         if (isRealUrl(saved)) {
             start(saved, savedInstanceState);
         } else {
@@ -80,7 +83,7 @@ public class MainActivity extends Activity {
         homeHost = Uri.parse(base).getHost();
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.WHITE);
+        root.setBackgroundColor(BG);
 
         web = new WebView(this);
         setUpWebView();
@@ -235,17 +238,17 @@ public class MainActivity extends Activity {
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.splash_logo);
         box.addView(logo, new LinearLayout.LayoutParams(dp(150), dp(150)));
-        box.addView(text("Government Schemes", 22, NAVY, true), wrap(dp(22)));
-        box.addView(text("of India – AI Agent", 18, NAVY, true), wrap(dp(2)));
+        box.addView(text("Government Schemes", 22, Color.WHITE, true), wrap(dp(22)));
+        box.addView(text("of India – AI Agent", 18, Color.WHITE, true), wrap(dp(2)));
         ProgressBar bar = new ProgressBar(this);
         box.addView(bar, wrap(dp(26)));
         box.addView(text("Starting… the first open can take up to a minute", 13, GREY, false), wrap(dp(10)));
 
         FrameLayout frame = new FrameLayout(this);
-        frame.setBackgroundColor(Color.WHITE);
+        frame.setBackgroundColor(BG);
         frame.setClickable(true);
         frame.addView(box, match());
-        TextView credit = text("Created by Anish CodeLab", 13, NAVY, true);
+        TextView credit = text("Created by Anish CodeLab", 13, SAFFRON, true);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         lp.bottomMargin = dp(28);
@@ -255,19 +258,20 @@ public class MainActivity extends Activity {
 
     private View buildOfflineView() {
         LinearLayout box = column();
-        box.setBackgroundColor(Color.WHITE);
+        box.setBackgroundColor(BG);
         box.setClickable(true);
-        box.addView(text("No internet connection", 20, NAVY, true), wrap(0));
+        box.addView(text("No internet connection", 20, Color.WHITE, true), wrap(0));
         box.addView(text("Connect to mobile data or Wi-Fi, then tap Retry.", 14, GREY, false), wrap(dp(10)));
         Button retry = new Button(this);
         retry.setText("Retry");
         retry.setTextColor(Color.WHITE);
-        retry.setBackgroundColor(NAVY);
+        retry.setBackgroundColor(GREEN);
         retry.setOnClickListener(v -> loadHome());
         box.addView(retry, wrap(dp(22)));
+        if (isRealUrl(BuildConfig.APP_URL)) return box;
         Button change = new Button(this);
         change.setText("Change website address");
-        change.setTextColor(NAVY);
+        change.setTextColor(SAFFRON);
         change.setBackgroundColor(Color.TRANSPARENT);
         change.setOnClickListener(v -> setContentView(buildAddressScreen()));
         box.addView(change, wrap(dp(8)));

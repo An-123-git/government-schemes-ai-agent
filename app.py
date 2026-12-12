@@ -58,6 +58,9 @@ st.markdown("""
   div[data-testid="stChatMessage"] {background:#163572; border:1px solid #2B4F92; border-radius:14px;}
   button[role="radio"][aria-checked="true"] {background:#138808 !important; border-color:#138808 !important;}
   button[role="radio"][aria-checked="true"] * {color:#FFFFFF !important;}
+  button[role="tab"] p {font-size:16px; font-weight:700;}
+  button[role="tab"][aria-selected="true"] p {color:#FFB366 !important;}
+  div[data-baseweb="tab-highlight"] {background-color:#FFB366 !important;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -158,31 +161,50 @@ def welcome_text(user, res) -> str:
 # --------------------------------------------------------------------------
 # Login
 # --------------------------------------------------------------------------
+def _try_login(name: str, pin: str, mode: str):
+    if len(name.strip()) < 2:
+        st.error("Please enter your name.")
+    elif not (pin.isdigit() and len(pin) == 4):
+        st.error("The PIN must be exactly 4 digits.")
+    else:
+        user, info = memory.login(name, pin, mode)
+        if user is None:
+            st.error(info)
+        else:
+            st.session_state.user_key = user["key"]
+            st.session_state.previous_visit = user.get("previous_visit")
+            st.session_state.goto = "Chat Assistant" if info else "Dashboard"
+            st.rerun()
+
+
 def login_page():
     header()
     left, mid, right = st.columns([1, 1.4, 1])
     with mid:
-        st.markdown('<div class="section-title">Sign in to continue</div>', unsafe_allow_html=True)
-        st.write("Use your name and a 4-digit PIN. Next time, the same name and PIN bring back your "
-                 "profile and every past conversation, even after you close the app.")
-        with st.form("login"):
-            name = st.text_input("Your name", placeholder="e.g. Sita Devi")
-            pin = st.text_input("4-digit PIN", type="password", max_chars=4, placeholder="••••")
-            go = st.form_submit_button("Continue", type="primary", use_container_width=True)
-        if go:
-            if len(name.strip()) < 2:
-                st.error("Please enter your name.")
-            elif not (pin.isdigit() and len(pin) == 4):
-                st.error("The PIN must be exactly 4 digits.")
-            else:
-                user, info = memory.login(name, pin)
-                if user is None:
-                    st.error(info)
+        st.markdown('<div class="section-title">Welcome</div>', unsafe_allow_html=True)
+        st.write("Sign in with your name and 4-digit PIN, or create a free account. "
+                 "The app remembers your profile and every conversation, even after you close it.")
+        tab_in, tab_new = st.tabs(["Sign in", "Create account"])
+        with tab_in:
+            with st.form("signin"):
+                name = st.text_input("Your name", placeholder="e.g. Sita Devi", key="in_name")
+                pin = st.text_input("4-digit PIN", type="password", max_chars=4, placeholder="••••", key="in_pin")
+                go_in = st.form_submit_button("Sign in", type="primary", use_container_width=True)
+            if go_in:
+                _try_login(name, pin, "signin")
+        with tab_new:
+            with st.form("create"):
+                new_name = st.text_input("Your full name", placeholder="e.g. Sita Devi", key="new_name")
+                new_pin = st.text_input("Choose a 4-digit PIN", type="password", max_chars=4, placeholder="••••",
+                                        key="new_pin")
+                new_pin2 = st.text_input("Type the PIN again", type="password", max_chars=4, placeholder="••••",
+                                         key="new_pin2")
+                go_new = st.form_submit_button("Create account", type="primary", use_container_width=True)
+            if go_new:
+                if new_pin != new_pin2:
+                    st.error("The two PINs do not match.")
                 else:
-                    st.session_state.user_key = user["key"]
-                    st.session_state.previous_visit = user.get("previous_visit")
-                    st.session_state.goto = "Chat Assistant" if info else "Dashboard"
-                    st.rerun()
+                    _try_login(new_name, new_pin, "create")
         st.markdown(f"**{len(S.SCHEMES)} central government schemes** across "
                     f"{len(S.CATEGORIES)} categories: {', '.join(S.CATEGORIES)}.")
     credit()

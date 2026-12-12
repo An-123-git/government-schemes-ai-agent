@@ -50,19 +50,25 @@ def _hash(pin: str, salt: str) -> str:
     return hashlib.pbkdf2_hmac("sha256", pin.encode(), salt.encode(), 120_000).hex()
 
 
-def login(name: str, pin: str):
-    """Returns (user_dict, is_new) on success, or (None, error_message)."""
+def login(name: str, pin: str, mode: str = "auto"):
+    """Returns (user_dict, is_new) on success, or (None, error_message).
+
+    mode: "signin" needs an existing account, "create" needs a new name, "auto" does either."""
     key = user_key(name)
     is_new, previous = False, None
     with _db() as c:
         row = c.execute("SELECT * FROM users WHERE user_key=?", (key,)).fetchone()
+        if row is None and mode == "signin":
+            return None, "No account found with this name. Tap \"Create account\" to make one."
+        if row is not None and mode == "create":
+            return None, "An account with this name already exists. Sign in, or add your surname to make a new one."
         if row is None:
             is_new = True
             salt = secrets.token_hex(8)
             c.execute("INSERT INTO users VALUES (?,?,?,?,?,?,?,?)",
                       (key, name.strip().title(), salt, _hash(pin, salt), "{}", None, _now(), _now()))
         elif not secrets.compare_digest(row["pin_hash"], _hash(pin, row["pin_salt"])):
-            return None, "That PIN does not match this name. If you are new, try your full name."
+            return None, "Wrong PIN for this name. Please try again."
         else:
             previous = row["last_seen"]
             c.execute("UPDATE users SET last_seen=? WHERE user_key=?", (_now(), key))
