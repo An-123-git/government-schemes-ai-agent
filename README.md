@@ -27,7 +27,7 @@ setup_wizard.py        Windows installer wizard (GovSchemesAI-Setup.exe)
 win_install.py         Shortcuts, Installed-apps entry, uninstall
 build_app.ps1          Builds dist\GovSchemesAI-Setup.exe
 android/               Android app (opens your deployed website)
-.github/workflows/     Builds the Android APK on GitHub
+.github/workflows/     Builds the Android phone app on GitHub
 .streamlit/         Theme config and secrets template
 requirements.txt
 ```
@@ -61,7 +61,7 @@ The Android app opens your deployed Streamlit website full screen, so deploy the
 3. When it finishes (about 5 minutes), open the run and download **Govt-Schemes-AI-Phone-App-Android**.
 4. Unzip it, copy the phone app file to your phone and open it (allow "Install unknown apps").
 
-If the APK is built without your address, the app asks for it on first launch and remembers it.
+If the phone app is built without your address, the app asks for it on first launch and remembers it.
 To change it later, turn off internet, open the app and tap **Change website address**.
 
 ## Deploy with Git (Streamlit Community Cloud)
