@@ -23,8 +23,8 @@ LANGUAGES = {
                 {"speak": "Tap to speak", "stop": "Listening… tap to stop", "listening": "Listening…",
                  "again": "Listen again"}),
     "हिन्दी (Hindi)": ("hi-IN", "hi", "Hindi",
-                       {"speak": "बोलने के लिए दबाएँ", "stop": "सुन रहा हूँ… रोकने के लिए दबाएँ",
-                        "listening": "सुन रहा हूँ…", "again": "फिर से सुनें"}),
+                       {"speak": "बोलने के लिए दबाएँ", "stop": "सुन रही हूँ… रोकने के लिए दबाएँ",
+                        "listening": "सुन रही हूँ…", "again": "फिर से सुनें"}),
     "తెలుగు (Telugu)": ("te-IN", "te", "Telugu",
                         {"speak": "మాట్లాడటానికి నొక్కండి", "stop": "వింటున్నాను… ఆపడానికి నొక్కండి",
                          "listening": "వింటున్నాను…", "again": "మళ్ళీ వినండి"}),
@@ -44,15 +44,52 @@ LANGUAGES = {
                         {"speak": "কথা বলতে চাপুন", "stop": "শুনছি… থামাতে চাপুন",
                          "listening": "শুনছি…", "again": "আবার শুনুন"}),
     "ગુજરાતી (Gujarati)": ("gu-IN", "gu", "Gujarati",
-                           {"speak": "બોલવા માટે દબાવો", "stop": "સાંભળી રહ્યો છું… રોકવા માટે દબાવો",
-                            "listening": "સાંભળી રહ્યો છું…", "again": "ફરી સાંભળો"}),
+                           {"speak": "બોલવા માટે દબાવો", "stop": "સાંભળી રહી છું… રોકવા માટે દબાવો",
+                            "listening": "સાંભળી રહી છું…", "again": "ફરી સાંભળો"}),
     "ਪੰਜਾਬੀ (Punjabi)": ("pa-IN", "pa", "Punjabi",
-                         {"speak": "ਬੋਲਣ ਲਈ ਦਬਾਓ", "stop": "ਸੁਣ ਰਿਹਾ ਹਾਂ… ਰੋਕਣ ਲਈ ਦਬਾਓ",
-                          "listening": "ਸੁਣ ਰਿਹਾ ਹਾਂ…", "again": "ਦੁਬਾਰਾ ਸੁਣੋ"}),
+                         {"speak": "ਬੋਲਣ ਲਈ ਦਬਾਓ", "stop": "ਸੁਣ ਰਹੀ ਹਾਂ… ਰੋਕਣ ਲਈ ਦਬਾਓ",
+                          "listening": "ਸੁਣ ਰਹੀ ਹਾਂ…", "again": "ਦੁਬਾਰਾ ਸੁਣੋ"}),
     "اردو (Urdu)": ("ur-IN", "ur", "Urdu",
-                    {"speak": "بولنے کے لیے دبائیں", "stop": "سن رہا ہوں… روکنے کے لیے دبائیں",
-                     "listening": "سن رہا ہوں…", "again": "دوبارہ سنیں"}),
+                    {"speak": "بولنے کے لیے دبائیں", "stop": "سن رہی ہوں… روکنے کے لیے دبائیں",
+                     "listening": "سن رہی ہوں…", "again": "دوبارہ سنیں"}),
 }
+
+
+# Extra button labels: start / end conversation, thinking, speaking
+MORE_LABELS = {
+    "English": ("Start talking", "End conversation", "Thinking…", "Speaking…"),
+    "Hindi": ("बात शुरू करें", "बात खत्म करें", "सोच रही हूँ…", "बोल रही हूँ…"),
+    "Telugu": ("మాట్లాడటం మొదలుపెట్టండి", "సంభాషణ ముగించండి", "ఆలోచిస్తున్నాను…", "మాట్లాడుతున్నాను…"),
+    "Malayalam": ("സംസാരിച്ചു തുടങ്ങൂ", "സംഭാഷണം അവസാനിപ്പിക്കൂ", "ആലോചിക്കുന്നു…", "സംസാരിക്കുന്നു…"),
+    "Tamil": ("பேசத் தொடங்குங்கள்", "உரையாடலை முடிக்கவும்", "யோசிக்கிறேன்…", "பேசுகிறேன்…"),
+    "Kannada": ("ಮಾತು ಆರಂಭಿಸಿ", "ಮಾತು ಮುಗಿಸಿ", "ಯೋಚಿಸುತ್ತಿದ್ದೇನೆ…", "ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ…"),
+    "Marathi": ("बोलायला सुरुवात करा", "संभाषण संपवा", "विचार करत आहे…", "बोलत आहे…"),
+    "Bengali": ("কথা বলা শুরু করুন", "কথা শেষ করুন", "ভাবছি…", "বলছি…"),
+    "Gujarati": ("વાત શરૂ કરો", "વાત પૂરી કરો", "વિચારી રહી છું…", "બોલી રહી છું…"),
+    "Punjabi": ("ਗੱਲ ਸ਼ੁਰੂ ਕਰੋ", "ਗੱਲ ਖ਼ਤਮ ਕਰੋ", "ਸੋਚ ਰਹੀ ਹਾਂ…", "ਬੋਲ ਰਹੀ ਹਾਂ…"),
+    "Urdu": ("بات شروع کریں", "بات ختم کریں", "سوچ رہی ہوں…", "بول رہی ہوں…"),
+}
+
+# Spoken greeting when a conversation starts ({name} = first name)
+GREETINGS = {
+    "English": "Namaste {name} ji! I'm your government schemes helper. Just talk to me the way you'd talk to a friend. Tell me about yourself and your family, and I'll tell you which schemes can help you today, and which ones will secure your future. So tell me, how old are you, and what work do you do?",
+    "Hindi": "नमस्ते {name} जी! मैं आपकी सरकारी योजनाओं की सहायक हूँ। मुझसे वैसे ही बात कीजिए जैसे किसी अपने से करते हैं। अपने और अपने परिवार के बारे में बताइए, मैं बताऊँगी कि कौन सी योजनाएँ आज आपकी मदद कर सकती हैं, और कौन सी आपका भविष्य सुरक्षित करेंगी। तो बताइए, आपकी उम्र क्या है और आप क्या काम करते हैं?",
+    "Telugu": "నమస్తే {name} గారు! నేను మీ ప్రభుత్వ పథకాల సహాయకురాలిని. ఒక స్నేహితురాలితో మాట్లాడినట్టే నాతో మాట్లాడండి. మీ గురించి, మీ కుటుంబం గురించి చెప్పండి. ఈ రోజు మీకు ఏ పథకాలు సహాయపడతాయో, మీ భవిష్యత్తును ఏవి భద్రంగా ఉంచుతాయో నేను చెబుతాను. చెప్పండి, మీ వయస్సు ఎంత, మీరు ఏ పని చేస్తారు?",
+    "Malayalam": "നമസ്കാരം {name}! ഞാൻ നിങ്ങളുടെ സർക്കാർ പദ്ധതി സഹായിയാണ്. ഒരു സുഹൃത്തിനോട് സംസാരിക്കുന്നതുപോലെ എന്നോട് സംസാരിക്കൂ. നിങ്ങളെക്കുറിച്ചും കുടുംബത്തെക്കുറിച്ചും പറയൂ. ഇന്ന് നിങ്ങളെ സഹായിക്കുന്ന പദ്ധതികളും, നിങ്ങളുടെ ഭാവി സുരക്ഷിതമാക്കുന്ന പദ്ധതികളും ഞാൻ പറഞ്ഞുതരാം. പറയൂ, നിങ്ങൾക്ക് എത്ര വയസ്സായി, എന്ത് ജോലിയാണ് ചെയ്യുന്നത്?",
+    "Tamil": "வணக்கம் {name}! நான் உங்கள் அரசுத் திட்ட உதவியாளர். ஒரு நண்பரிடம் பேசுவது போல என்னிடம் பேசுங்கள். உங்களைப் பற்றியும் உங்கள் குடும்பத்தைப் பற்றியும் சொல்லுங்கள். இன்று உங்களுக்கு உதவும் திட்டங்களையும், உங்கள் எதிர்காலத்தைப் பாதுகாக்கும் திட்டங்களையும் நான் சொல்கிறேன். சொல்லுங்கள், உங்கள் வயது என்ன, நீங்கள் என்ன வேலை செய்கிறீர்கள்?",
+    "Kannada": "ನಮಸ್ಕಾರ {name} ಅವರೇ! ನಾನು ನಿಮ್ಮ ಸರ್ಕಾರಿ ಯೋಜನೆಗಳ ಸಹಾಯಕಿ. ಸ್ನೇಹಿತರ ಜೊತೆ ಮಾತಾಡುವ ಹಾಗೆ ನನ್ನ ಜೊತೆ ಮಾತಾಡಿ. ನಿಮ್ಮ ಬಗ್ಗೆ, ನಿಮ್ಮ ಕುಟುಂಬದ ಬಗ್ಗೆ ಹೇಳಿ. ಇಂದು ನಿಮಗೆ ಸಹಾಯ ಮಾಡುವ, ಮತ್ತು ನಿಮ್ಮ ಭವಿಷ್ಯವನ್ನು ಸುರಕ್ಷಿತಗೊಳಿಸುವ ಯೋಜನೆಗಳನ್ನು ನಾನು ಹೇಳುತ್ತೇನೆ. ಹೇಳಿ, ನಿಮ್ಮ ವಯಸ್ಸು ಎಷ್ಟು, ನೀವು ಏನು ಕೆಲಸ ಮಾಡುತ್ತೀರಿ?",
+    "Marathi": "नमस्कार {name} जी! मी तुमची सरकारी योजनांची मदतनीस आहे. एखाद्या मैत्रिणीशी बोलता तसं माझ्याशी बोला. तुमच्याबद्दल आणि तुमच्या कुटुंबाबद्दल सांगा. आज तुम्हाला कोणत्या योजना मदत करतील, आणि कोणत्या तुमचं भविष्य सुरक्षित करतील, ते मी सांगेन. सांगा, तुमचं वय किती आहे आणि तुम्ही काय काम करता?",
+    "Bengali": "নমস্কার {name}! আমি আপনার সরকারি প্রকল্পের সহায়ক। বন্ধুর সঙ্গে যেমন কথা বলেন, আমার সঙ্গেও তেমনি কথা বলুন। আপনার আর আপনার পরিবারের কথা বলুন। কোন প্রকল্প আজ আপনাকে সাহায্য করবে, আর কোনটা আপনার ভবিষ্যৎ সুরক্ষিত করবে, আমি বলে দেব। বলুন, আপনার বয়স কত, আর আপনি কী কাজ করেন?",
+    "Gujarati": "નમસ્તે {name} જી! હું તમારી સરકારી યોજનાઓની સહાયક છું. કોઈ મિત્ર સાથે વાત કરો એ રીતે મારી સાથે વાત કરો. તમારા અને તમારા પરિવાર વિશે કહો. આજે કઈ યોજનાઓ તમને મદદ કરશે, અને કઈ તમારું ભવિષ્ય સુરક્ષિત કરશે, તે હું કહીશ. કહો, તમારી ઉંમર કેટલી છે અને તમે શું કામ કરો છો?",
+    "Punjabi": "ਸਤ ਸ੍ਰੀ ਅਕਾਲ {name} ਜੀ! ਮੈਂ ਤੁਹਾਡੀ ਸਰਕਾਰੀ ਸਕੀਮਾਂ ਦੀ ਸਹਾਇਕ ਹਾਂ। ਜਿਵੇਂ ਕਿਸੇ ਦੋਸਤ ਨਾਲ ਗੱਲ ਕਰਦੇ ਹੋ, ਉਵੇਂ ਮੇਰੇ ਨਾਲ ਗੱਲ ਕਰੋ। ਆਪਣੇ ਅਤੇ ਆਪਣੇ ਪਰਿਵਾਰ ਬਾਰੇ ਦੱਸੋ। ਅੱਜ ਕਿਹੜੀਆਂ ਸਕੀਮਾਂ ਤੁਹਾਡੀ ਮਦਦ ਕਰਨਗੀਆਂ, ਅਤੇ ਕਿਹੜੀਆਂ ਤੁਹਾਡਾ ਭਵਿੱਖ ਸੁਰੱਖਿਅਤ ਕਰਨਗੀਆਂ, ਮੈਂ ਦੱਸਾਂਗੀ। ਦੱਸੋ, ਤੁਹਾਡੀ ਉਮਰ ਕਿੰਨੀ ਹੈ ਅਤੇ ਤੁਸੀਂ ਕੀ ਕੰਮ ਕਰਦੇ ਹੋ?",
+    "Urdu": "آداب {name} جی! میں آپ کی سرکاری اسکیموں کی مددگار ہوں۔ مجھ سے ویسے ہی بات کیجیے جیسے کسی دوست سے کرتے ہیں۔ اپنے اور اپنے گھر والوں کے بارے میں بتائیے۔ کون سی اسکیمیں آج آپ کی مدد کر سکتی ہیں، اور کون سی آپ کا مستقبل محفوظ کریں گی، میں بتاؤں گی۔ بتائیے، آپ کی عمر کیا ہے اور آپ کیا کام کرتے ہیں؟",
+}
+
+
+def greeting(language: str, full_name: str) -> str:
+    lang_name = LANGUAGES[language][2]
+    first = (full_name or "").split()[0] if full_name else ""
+    return GREETINGS.get(lang_name, GREETINGS["English"]).format(name=first).replace("  ", " ")
 
 
 def speakable(markdown: str, limit: int = 1200) -> str:
@@ -90,8 +127,10 @@ def _device_has_voice(code: str) -> bool:
 
 
 def voice_bar(language: str, last_reply: str | None, autospeak: bool, key: str = "voice"):
-    """Draws the microphone button. Returns the words the person just said, or None."""
-    code, gtts_code, _, labels = LANGUAGES[language]
+    """Draws the voice controls. Returns ("speech", words), ("start", None) or (None, None)."""
+    code, gtts_code, lang_name, labels = LANGUAGES[language]
+    start, end, thinking, speaking = MORE_LABELS.get(lang_name, MORE_LABELS["English"])
+    labels = {**labels, "start": start, "end": end, "thinking": thinking, "speakingNow": speaking}
     say = None
     if last_reply:
         text = speakable(last_reply)
@@ -101,14 +140,17 @@ def voice_bar(language: str, last_reply: str | None, autospeak: bool, key: str =
             say["audio"] = _server_tts(text, gtts_code)
     val = _component(lang=code, say=say, autospeak=autospeak, labels=labels, key=key, default=None)
     if not isinstance(val, dict) or val.get("id") == st.session_state.get("voice_last_id"):
-        return None
+        return None, None
     st.session_state.voice_last_id = val.get("id")
     if val.get("kind") == "caps":
         st.session_state.voice_caps = val
         if say and "audio" not in say and not _device_has_voice(code):
             st.session_state.fresh_reply = autospeak
             st.rerun()                   # device has no voice for this language: redraw with server audio
-        return None
+        return None, None
+    if val.get("kind") == "start":
+        return "start", None
     if val.get("kind") == "speech":
-        return (val.get("text") or "").strip() or None
-    return None
+        words = (val.get("text") or "").strip()
+        return ("speech", words) if words else (None, None)
+    return None, None

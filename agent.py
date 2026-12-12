@@ -12,6 +12,7 @@ import json
 import re
 
 import schemes as S
+from scheme_help import how_it_helps
 
 MODEL = "claude-opus-5-5"
 
@@ -44,7 +45,25 @@ def _income_from(text: str, assume_monthly: bool):
     return n
 
 
+_NUM_WORDS = {w: str(i) for i, w in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
+    "seventeen eighteen nineteen twenty".split())}
+_TENS = {"thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90}
+
+
+def words_to_digits(text: str) -> str:
+    """'forty five years, two acres' -> '45 years, 2 acres' (people say numbers aloud)."""
+    def tens(m):
+        return str(_TENS[m.group(1)] + (int(_NUM_WORDS[m.group(2)]) if m.group(2) else 0))
+    t = re.sub(r"\b(" + "|".join(_TENS) + r")(?:[\s-](one|two|three|four|five|six|seven|eight|nine))?\b", tens,
+               text, flags=re.I)
+    t = re.sub(r"\b(twenty)(?:[\s-](one|two|three|four|five|six|seven|eight|nine))\b",
+               lambda m: str(20 + int(_NUM_WORDS[m.group(2).lower()])), t, flags=re.I)
+    return re.sub(r"\b(" + "|".join(_NUM_WORDS) + r")\b", lambda m: _NUM_WORDS[m.group(1).lower()], t, flags=re.I)
+
+
 def extract_facts(text: str, pending: str | None) -> dict:
+    text = words_to_digits(text)
     t = " " + text.lower().strip() + " "
     facts: dict = {}
 
@@ -169,6 +188,59 @@ def results_md(res: dict, top: int = 6) -> str:
 # --------------------------------------------------------------------------
 # Guided mode
 # --------------------------------------------------------------------------
+def _spoken_schemes(res: dict, before_ids: set, top: int = 2) -> str:
+    """Two schemes explained like a person would, focusing on new ones."""
+    fresh = [m for m in res["schemes"] if m["id"] not in before_ids] or res["schemes"]
+    words = ["First", "Second"]
+    out = []
+    for i, m in enumerate(fresh[:top]):
+        _, helps = how_it_helps(m["id"])
+        maybe = "" if m["status"] == "eligible" else " You will just need to confirm this at the office."
+        out.append(f"{words[i]}, {m['name']}. {helps}{maybe}")
+    return " ".join(out)
+
+
+def guided_spoken(name: str, profile: dict, pending: str | None, text: str):
+    """Guided mode for voice: same understanding, but replies sound like a person talking."""
+    first = (name or "").split()[0] if name else ""
+    ji = f"{first} ji" if first else "ji"
+    t = text.lower().strip()
+    s = S.find_scheme(t)
+    if s and re.search(r"document|detail|about|apply|how|kya|what|kaise|tell", t):
+        _, helps = how_it_helps(s.id)
+        docs = ", ".join(s.documents[:4])
+        return (f"Sure {ji}. {s.name}. {helps} To apply, keep these ready: {docs}. {s.apply} "
+                f"Do you want to hear about another scheme?"), profile, pending
+    facts = extract_facts(text, pending)
+    new_profile = merge(profile, facts)
+    before = S.check(profile)
+    res = S.check(new_profile)
+    nxt = res["ask_next"][0] if res["ask_next"] else None
+    if not facts:
+        if pending:
+            return (f"Sorry {ji}, I didn't quite catch that. You can just say yes, no, or a number. "
+                    f"{S.FIELDS[pending]['q']}"), profile, pending
+        return (f"Tell me a little about yourself, {ji}, just like you'd tell a neighbour. How old are you, "
+                f"where do you live, and what work do you do?"), profile, pending
+    parts = ["Okay, " + ji + ", I've noted that."]
+    n_el, n_li = len(res["eligible"]), len(res["likely"])
+    before_ids = {m["id"] for m in before["schemes"]}
+    if {m["id"] for m in res["schemes"]} != before_ids and res["schemes"]:
+        total = n_el + n_li
+        parts.append(f"Good news! So far I can see {total} scheme{'s' if total != 1 else ''} that can help you.")
+        parts.append(_spoken_schemes(res, before_ids))
+        if total > 2:
+            parts.append("There are more on your Dashboard, and I'll tell you about them as we talk.")
+    age = res["profile"].get("age")
+    if age is not None and age < 18 and "age" in facts:
+        parts.append("Since you are under 18, your parents or guardian will apply for you. Please tell them.")
+    if nxt:
+        parts.append("Now tell me, " + nxt["question"][0].lower() + nxt["question"][1:])
+    else:
+        parts.append("I have everything I need. Would you like to hear how to apply for any of these?")
+    return " ".join(parts), new_profile, nxt["field"] if nxt else None
+
+
 def guided_reply(name: str, profile: dict, pending: str | None, text: str):
     """Returns (reply_markdown, new_profile, new_pending_field)."""
     t = text.lower().strip()
@@ -263,6 +335,7 @@ How to talk:
 - Reply in the language the user writes in (English, Hindi, Hinglish or another Indian language). Use short, simple sentences and explain any jargon.
 - Ask one question at a time. Use the `ask_next` list from the tool result to pick the most useful next question, and say in a few words why you are asking (its `for_schemes` field lists the schemes the answer decides).
 - If the user is a child (under 18), speak simply, never ask adult-only questions (land, job, tax, marriage, pregnancy), and tell them a parent or guardian applies on their behalf.
+- Don't just name schemes. For each one you mention, explain in plain words how it changes the person's life: what it gives them right now, and how it protects or builds their future (old age, children's studies, family safety if something happens). The tool gives you `how_it_helps` and `helps` ("now", "future" or "both") for this. Start with the ones that help most for their situation.
 - Use Markdown: bold scheme names, short bullet lists. Keep replies under about 180 words.
 
 Rules:
@@ -273,6 +346,21 @@ Rules:
 - You remember this user across visits: their saved profile and earlier messages are given to you. Greet returning users by name and build on what you already know instead of asking again."""
 
 
+VOICE_STYLE = """This is a spoken voice conversation; your reply will be read aloud by a phone.
+Talk the way a caring, respected local helper talks to people in their village or town, like a trusted didi or bhaiya at the panchayat office: warm, respectful (use "ji"), everyday spoken words, the way people really speak at home, not textbook or official language. If people in that language naturally mix in English words (bank, form, card, hospital), do that too.
+- Speak in short, simple sentences. No lists, no bullet points, no symbols, no Markdown, no links. Say numbers the way people say them ("six thousand rupees a year").
+- Talk about at most two schemes in one turn. For each, say in a sentence what it gives them now, and how it secures their future or their family's.
+- React to what they told you like a human would ("Oh, three children, that's a lot of responsibility, ji").
+- End with ONE simple question to keep the conversation going.
+- About 60 to 90 words in total."""
+
+
+def _brief(m):
+    when, helps = how_it_helps(m["id"])
+    return {"id": m["id"], "name": m["name"], "benefit": m["benefit"], "why": m["why"],
+            "helps": when, "how_it_helps": helps}
+
+
 def _run_tool(name, args, state):
     if name == "update_profile_and_check":
         state["profile"] = merge(state["profile"], args or {})
@@ -280,10 +368,8 @@ def _run_tool(name, args, state):
         state["pending"] = res["ask_next"][0]["field"] if res["ask_next"] else None
         return json.dumps({
             "saved_profile": res["profile"],
-            "eligible": [{"id": m["id"], "name": m["name"], "benefit": m["benefit"], "why": m["why"]}
-                         for m in res["eligible"]],
-            "likely": [{"id": m["id"], "name": m["name"], "benefit": m["benefit"], "why": m["why"]}
-                       for m in res["likely"]],
+            "eligible": [_brief(m) for m in res["eligible"]],
+            "likely": [_brief(m) for m in res["likely"]],
             "ask_next": res["ask_next"][:3],
         }, ensure_ascii=False)
     if name == "get_scheme_details":
@@ -307,8 +393,7 @@ def claude_reply(client, user: dict, history: list[dict], text: str, language: s
                     f"its own script, even if they write or speak in another language. Keep scheme names "
                     f"recognisable (you may add the English name in brackets).")
     if voice:
-        context += ("\nThe user is talking by voice and your reply will be read aloud. Use short spoken "
-                    "sentences, at most about 90 words, no tables, and avoid symbols and long lists.")
+        context += "\n" + VOICE_STYLE
 
     msgs = []
     for m in history[-20:]:

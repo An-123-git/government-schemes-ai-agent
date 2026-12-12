@@ -307,7 +307,11 @@ def page_chat(user, res):
                 st.markdown(m["content"])
 
     last_reply = next((m["content"] for m in reversed(history) if m["role"] == "assistant"), None)
-    spoken = voice.voice_bar(language, last_reply, autospeak and st.session_state.pop("fresh_reply", False))
+    event, spoken = voice.voice_bar(language, last_reply, autospeak and st.session_state.pop("fresh_reply", False))
+    if event == "start":         # "Start talking": greet the person aloud in their language
+        memory.add_message(user["key"], "assistant", voice.greeting(language, user["name"]))
+        st.session_state.fresh_reply = True
+        st.rerun()
     typed = st.chat_input("Type your message, e.g. 'I am a farmer with 3 acres'")
     text = typed or spoken
     if text:
@@ -325,8 +329,8 @@ def page_chat(user, res):
                     except Exception as e:  # network / key / rate-limit problems: fall back to guided mode
                         st.toast(f"AI service unavailable, using guided mode ({type(e).__name__}).")
                 if reply is None:
-                    reply, profile, pending = agent.guided_reply(user["name"], user["profile"],
-                                                                 user["pending_field"], text)
+                    guided = agent.guided_spoken if spoken else agent.guided_reply
+                    reply, profile, pending = guided(user["name"], user["profile"], user["pending_field"], text)
             st.markdown(reply)
         memory.save_profile(user["key"], profile, pending)
         memory.add_message(user["key"], "assistant", reply)

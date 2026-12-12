@@ -177,6 +177,12 @@ public class VoiceBridge {
         tts.speak(words, TextToSpeech.QUEUE_FLUSH, null, "reply");
     }
 
+    /** Lets the page know when the reply has been spoken, so it can listen again. */
+    @JavascriptInterface
+    public boolean isSpeaking() {
+        return tts != null && tts.isSpeaking();
+    }
+
     @JavascriptInterface
     public void stopSpeaking() {
         if (tts != null) tts.stop();
