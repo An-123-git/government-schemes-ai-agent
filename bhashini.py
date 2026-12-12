@@ -111,16 +111,18 @@ def code_for(lang_key: str, task: str) -> str | None:
     return next((c for c in CODES.get(lang_key, []) if c in have), None)
 
 
-def _service(task: str, code: str) -> dict:
+def _service(task: str, code: str, target: str | None = None) -> dict:
     """serviceId + compute endpoint + key for a task/language (cached)."""
     def fetch():
-        r = _post(CONFIG_URL, {"pipelineTasks": [{"taskType": task, "config": {"language": {"sourceLanguage": code}}}],
+        lang = {"sourceLanguage": code, **({"targetLanguage": target} if target else {})}
+        r = _post(CONFIG_URL, {"pipelineTasks": [{"taskType": task, "config": {"language": lang}}],
                                "pipelineRequestConfig": {"pipelineId": PIPELINE_ID}}, _auth())
         sid = None
         for block in r.get("pipelineResponseConfig", []):
             if block.get("taskType") == task:
                 for c in block.get("config", []):
-                    if (c.get("language") or {}).get("sourceLanguage") == code:
+                    got = c.get("language") or {}
+                    if got.get("sourceLanguage") == code and (not target or got.get("targetLanguage") in (target, None)):
                         sid = c.get("serviceId")
                         break
         ep = r.get("pipelineInferenceAPIEndPoint") or {}
@@ -128,7 +130,7 @@ def _service(task: str, code: str) -> dict:
         if not (sid and ep.get("callbackUrl") and key.get("value")):
             raise RuntimeError(f"Bhashini has no {task} service for '{code}'")
         return {"serviceId": sid, "url": ep["callbackUrl"], "header": {key.get("name") or "Authorization": key["value"]}}
-    return _cached(("service", task, code), fetch)
+    return _cached(("service", task, code, target), fetch)
 
 
 def _task_output(resp: dict, task: str) -> dict:
@@ -201,3 +203,53 @@ def tts(text: str, lang_key: str, gender: str = "female") -> str:
     if not blobs:
         raise RuntimeError("Bhashini returned no audio")
     return base64.b64encode(blobs[0] if len(blobs) == 1 else _join_wavs(blobs)).decode()
+
+
+def translate_many(lines: list[str], src_key: str, tgt_key: str) -> list[str]:
+    """Translates several pieces of text in one call (Bhashini NMT). Keeps the order."""
+    if src_key == tgt_key or not lines:
+        return list(lines)
+    if not configured():
+        raise RuntimeError("Bhashini is not set up")
+    src = next(iter(CODES.get(src_key, [])), None)
+    tgt = next(iter(CODES.get(tgt_key, [])), None)
+    if src_key == "Konkani" or tgt_key == "Konkani":          # pick the code Bhashini actually uses
+        src = code_for(src_key, "translation") or src if src_key == "Konkani" else src
+        tgt = code_for(tgt_key, "translation") or tgt if tgt_key == "Konkani" else tgt
+    if not (src and tgt):
+        raise RuntimeError(f"No language code for {src_key} or {tgt_key}")
+    s = _service("translation", src, tgt)
+    body = {"pipelineTasks": [{"taskType": "translation",
+                               "config": {"language": {"sourceLanguage": src, "targetLanguage": tgt},
+                                          "serviceId": s["serviceId"]}}],
+            "inputData": {"input": [{"source": l} for l in lines]}}
+    out = _task_output(_post(s["url"], body, s["header"], timeout=60), "translation")
+    got = [o.get("target", "") for o in out.get("output") or []]
+    if len(got) != len(lines):
+        raise RuntimeError("Bhashini returned a different number of translations")
+    return got
+
+
+def translate(text: str, src_key: str, tgt_key: str) -> str:
+    return translate_many([text], src_key, tgt_key)[0]
+
+
+_MD_LINE = re.compile(r"^(\s*(?:[-*•]|\d+\.)\s+)?(.*)$")
+
+
+def translate_markdown(md: str, src_key: str, tgt_key: str) -> str:
+    """Translates a Markdown reply line by line, keeping bullets and paragraphs (bold/italics dropped)."""
+    if src_key == tgt_key:
+        return md
+    lines = md.split("\n")
+    plan, texts = [], []
+    for line in lines:
+        m = _MD_LINE.match(line)
+        prefix, body = m.group(1) or "", re.sub(r"[*_`#>]+", "", m.group(2)).strip()
+        if body:
+            plan.append((prefix, len(texts)))
+            texts.append(body)
+        else:
+            plan.append((prefix, None))
+    done = translate_many(texts, src_key, tgt_key) if texts else []
+    return "\n".join(prefix + (done[i] if i is not None else "") for prefix, i in plan)

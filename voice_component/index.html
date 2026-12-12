@@ -43,7 +43,7 @@
   var A = window.AndroidVoice || null;              // native bridge inside the phone app
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
   var args = {}, rec = null, listening = false, speaking = false, pollTimer = null, speakTimer = null;
-  var lastSpoken = null, audioEl = null, misses = 0, speakToken = 0;
+  var lastSpoken = null, audioEl = null, misses = 0, speakToken = 0, quietSince = 0, askedQuiet = false;
   var convo = false;
   // a conversation always starts with a tap, never by itself after a reload
   var $ = function (id) { return document.getElementById(id); };
@@ -83,19 +83,31 @@
     setListening(false);
     text = (text || "").trim();
     if (text) {
-      misses = 0;
+      misses = 0; quietSince = 0; askedQuiet = false;
       show(t("thinking", "Thinking…"), "“" + text + "”");
       setValue({ kind: "speech", id: nonce(), text: text, convo: convo });
       return;
     }
     misses += 1;
-    if (convo && misses < 3) { show(t("listening", "Listening…"), ""); setTimeout(startListening, 300); return; }
-    if (convo) setConvo(false);
-    misses = 0;
+    if (convo) {
+      // Quiet for a minute: ask them to talk in English, Telugu, Malayalam or Tamil; a second quiet minute ends it
+      if (!quietSince) quietSince = Date.now();
+      var quiet = Date.now() - quietSince;
+      if (quiet >= QUIET_MS && !askedQuiet) {
+        askedQuiet = true; quietSince = 0; misses = 0;
+        show(t("thinking", "Thinking…"), "");
+        setValue({ kind: "silence", id: nonce() });
+        return;
+      }
+      if (quiet < QUIET_MS) { show(t("listening", "Listening…"), ""); setTimeout(startListening, 300); return; }
+      setConvo(false);
+    }
+    misses = 0; quietSince = 0; askedQuiet = false;
     show(t("nothing", "I didn't catch that. Tap to try again."), "");
   }
   // ---- recording mode: capture the voice as 16 kHz WAV and let the server (Bhashini) understand it
   var recState = null;
+  var QUIET_MS = (window.__quietMs || 60000);
   function wavBase64(chunks, inRate) {
     var len = chunks.reduce(function (n, c) { return n + c.length; }, 0), all = new Float32Array(len), o = 0;
     chunks.forEach(function (c) { all.set(c, o); o += c.length; });
@@ -255,7 +267,7 @@
   replay.addEventListener("click", speak);
   talk.addEventListener("click", function () {
     if (convo) { setConvo(false); stopListening(); stopSpeaking(); show("", ""); return; }
-    setConvo(true); misses = 0;
+    setConvo(true); misses = 0; quietSince = 0; askedQuiet = false;
     if (window.speechSynthesis) { try { speechSynthesis.speak(new SpeechSynthesisUtterance("")); } catch (e) {} } // unlock audio
     show(t("thinking", "Thinking…"), "");
     setValue({ kind: "start", id: nonce() });       // the app replies with a spoken greeting

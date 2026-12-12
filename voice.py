@@ -92,7 +92,10 @@ GREETINGS = {
 BUTTONS = {v[2]: v[3] for v in LANGUAGES.values()}          # button labels by language name
 
 ASK_LANGUAGE = ("Namaste {name} ji! I'm your government schemes helper. Which language would you like to talk "
-                "in? Just say its name, like Telugu, Tamil, Hindi, Bengali, Marathi, or English.")
+                "in? Please talk to me in English, Telugu, Malayalam or Tamil. Just say its name.")
+# Said when the person has been quiet for a minute in a voice conversation
+ASK_AFTER_QUIET = ("{name} ji, are you still there? Please talk to me in English, Telugu, Malayalam or Tamil. "
+                   "Just say the language name, and we'll carry on.")
 
 
 def greeting(lang_key: str, full_name: str, translate=None) -> str:
@@ -196,8 +199,8 @@ def voice_bar(listen_key: str, reply_key: str, last_reply: str | None, autospeak
         if say and "audio" not in say and speak_lang.gtts and not _device_has_voice(speak_lang.voice):
             st.session_state.fresh_reply = autospeak
         st.rerun()                       # redraw with what this device can do (voices, its language)
-    if val.get("kind") == "start":
-        return "start", None
+    if val.get("kind") in ("start", "silence"):
+        return val["kind"], None
     if val.get("kind") == "speech":
         words = (val.get("text") or "").strip()
         return ("speech", words) if words else (None, None)

@@ -345,9 +345,9 @@ def page_chat(user, res):
         else:
             bits.append(f"voice uses the nearest available speech engine for {vl.key}")
     caption = " · ".join(bits) + "."
-    if client is None and (voice_lang != "English" or chat_lang != "English"):
-        caption += (" Replies in Indian languages need the AI service (an ANTHROPIC_API_KEY secret); until then "
-                    "replies are in English.")
+    if client is None and not bhashini.configured() and (voice_lang != "English" or chat_lang != "English"):
+        caption += (" To understand and reply in Indian languages, add the free Bhashini keys "
+                    "(BHASHINI_USER_ID and BHASHINI_API_KEY); until then replies are in English.")
     note.caption(caption)
 
     chat = st.container()
@@ -359,7 +359,12 @@ def page_chat(user, res):
     last_reply = next((m["content"] for m in reversed(history) if m["role"] == "assistant"), None)
     event, spoken = voice.voice_bar(voice_lang, reply_lang, last_reply,
                                     autospeak and st.session_state.pop("fresh_reply", False))
-    translate = (lambda t, lang: agent.translate(client, t, lang)) if client is not None else None
+    if client is not None:
+        translate = lambda t, lang: agent.translate(client, t, lang)
+    elif bhashini.configured():      # free: Bhashini translation
+        translate = lambda t, lang: bhashini.translate(t, "English", lang)
+    else:
+        translate = None
     if event == "start":         # "Start talking": greet the person aloud
         known = picked != AUTO or prof.get("_voice_language") or voice.device_language()
         if known:
@@ -368,6 +373,16 @@ def page_chat(user, res):
             st.session_state.last_reply_lang = voice_lang if ready else "English"
         else:                    # language not known yet: ask which one (they can just say "Telugu")
             msg, st.session_state.last_reply_lang = voice.ASK_LANGUAGE.format(name=user["name"].split()[0]), "English"
+        memory.add_message(user["key"], "assistant", msg)
+        st.session_state.fresh_reply = True
+        st.rerun()
+
+    if event == "silence":       # quiet for a minute: ask them to talk in English, Telugu, Malayalam or Tamil
+        if picked == AUTO:       # listen in English so the language name is understood
+            prof["_voice_language"] = "English"
+            memory.save_profile(user["key"], prof, user["pending_field"])
+        msg = voice.ASK_AFTER_QUIET.format(name=user["name"].split()[0])
+        st.session_state.last_reply_lang = "English"
         memory.add_message(user["key"], "assistant", msg)
         st.session_state.fresh_reply = True
         st.rerun()
@@ -412,9 +427,27 @@ def page_chat(user, res):
                         st.toast(f"AI service unavailable, using guided mode ({type(e).__name__}).")
                         reply = None
                 if reply is None:
+                    # Built-in scheme engine (English). With Bhashini (free) the person's words are translated
+                    # to English for it, and its answer is translated back into their language.
+                    use_bh = bhashini.configured()
+                    msg_lang = voice_lang if spoken else seen
+                    english = text
+                    if use_bh and msg_lang and msg_lang != "English":
+                        try:
+                            english = bhashini.translate(text, msg_lang, "English")
+                        except Exception as e:
+                            st.toast(f"Translation unavailable ({type(e).__name__}); replying in English.")
                     guided = agent.guided_spoken if spoken else agent.guided_reply
-                    reply, profile, pending = guided(user["name"], prof, user["pending_field"], text)
-                    reply_lang = "English"        # the built-in replies are English only
+                    reply, profile, pending = guided(user["name"], prof, user["pending_field"], english)
+                    if use_bh and reply_lang != "English":
+                        try:
+                            reply = (bhashini.translate(reply, "English", reply_lang) if spoken
+                                     else bhashini.translate_markdown(reply, "English", reply_lang))
+                        except Exception as e:
+                            st.toast(f"Translation unavailable ({type(e).__name__}); replying in English.")
+                            reply_lang = "English"
+                    else:
+                        reply_lang = "English"
                 for k in ("_voice_language", "_chat_language"):
                     if k in prof and k not in profile:
                         profile[k] = prof[k]
