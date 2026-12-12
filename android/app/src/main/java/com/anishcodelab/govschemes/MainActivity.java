@@ -28,6 +28,7 @@ import android.webkit.URLUtil;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -52,6 +53,7 @@ public class MainActivity extends Activity {
     private View splash;
     private View offline;
     private String homeUrl;
+    private String fallbackUrl;
     private String homeHost;
 
     private static final String PLACEHOLDER = "your-app.streamlit.app";
@@ -79,7 +81,9 @@ public class MainActivity extends Activity {
 
     private void start(String url, Bundle savedInstanceState) {
         String base = url.trim().replaceAll("/+$", "");
-        homeUrl = base + "/?embed=true";
+        // "/~/+/" is the app itself, without Streamlit Cloud's "Built with Streamlit" bar and badges.
+        homeUrl = base + "/~/+/";
+        fallbackUrl = base + "/";
         homeHost = Uri.parse(base).getHost();
 
         FrameLayout root = new FrameLayout(this);
@@ -187,6 +191,25 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) showOffline();
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request,
+                                            WebResourceResponse response) {
+                // If the app is asleep the inner page can fail: open the normal page, which has the wake-up button.
+                if (request.isForMainFrame() && response.getStatusCode() >= 400
+                        && request.getUrl().toString().contains("/~/+/")) {
+                    view.loadUrl(fallbackUrl);
+                }
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                // Hide Streamlit Cloud's badges if the normal page had to be used.
+                view.evaluateJavascript("(function(){var s=document.createElement('style');"
+                        + "s.textContent='[class*=viewerBadge],[class*=profileContainer],"
+                        + "[data-testid=appCreatorAvatar],a[href*=\\'streamlit.io/cloud\\']{display:none!important}';"
+                        + "document.head&&document.head.appendChild(s);})()", null);
             }
         });
 

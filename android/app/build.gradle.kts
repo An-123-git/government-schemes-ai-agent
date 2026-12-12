@@ -14,8 +14,8 @@ android {
         applicationId = "com.anishcodelab.govschemes"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.1.1"
         buildConfigField("String", "APP_URL", "\"$appUrl\"")
     }
 
