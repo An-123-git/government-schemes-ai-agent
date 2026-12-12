@@ -295,12 +295,20 @@ def _run_tool(name, args, state):
     return json.dumps({"error": f"unknown tool {name}"})
 
 
-def claude_reply(client, user: dict, history: list[dict], text: str):
+def claude_reply(client, user: dict, history: list[dict], text: str, language: str | None = None,
+                 voice: bool = False):
     """Returns (reply_markdown, new_profile, new_pending_field). Raises anthropic errors to the caller."""
     state = {"profile": dict(user["profile"]), "pending": user.get("pending_field")}
     context = (f"User's name: {user['name']}. First visit: {user['created_at']}. "
                f"Previous visit: {user.get('previous_visit') or 'this is their first visit'}.\n"
                f"Saved profile: {json.dumps(state['profile'], ensure_ascii=False)}")
+    if language:
+        context += (f"\nThe user chose {language} as their language. Always reply in {language}, written in "
+                    f"its own script, even if they write or speak in another language. Keep scheme names "
+                    f"recognisable (you may add the English name in brackets).")
+    if voice:
+        context += ("\nThe user is talking by voice and your reply will be read aloud. Use short spoken "
+                    "sentences, at most about 90 words, no tables, and avoid symbols and long lists.")
 
     msgs = []
     for m in history[-20:]:

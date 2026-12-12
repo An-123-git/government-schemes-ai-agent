@@ -15,6 +15,7 @@ import streamlit as st
 
 import agent
 import memory
+import voice
 import schemes as S
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -288,24 +289,39 @@ def page_chat(user, res):
         history = memory.get_messages(user["key"])
 
     st.markdown('<div class="section-title">Chat Assistant</div>', unsafe_allow_html=True)
-    st.write("Talk in English, Hindi or Hinglish. Everything you share is saved to your profile, so you "
+    st.write("Type or talk in your own language. Everything you share is saved to your profile, so you "
              "never have to repeat yourself.")
-    for m in history[-60:]:
-        with st.chat_message(m["role"], avatar=LOGO if m["role"] == "assistant" else None):
-            st.markdown(m["content"])
+    lc, sc = st.columns([2, 1], vertical_alignment="bottom")
+    langs = list(voice.LANGUAGES)
+    language = lc.selectbox("Language / भाषा", langs, key="language")
+    autospeak = sc.toggle("Speak replies aloud", value=True, key="autospeak")
+    lang_name = voice.LANGUAGES[language][2]
+    note = st.empty()        # fixed slots keep the microphone in the same place, so it is not rebuilt
+    if lang_name != "English" and client is None:
+        note.info(f"Replies in {lang_name} need the AI service (an ANTHROPIC_API_KEY secret). Until it is "
+                  f"added, you can speak in {lang_name} but replies come in English.")
+    chat = st.container()
+    with chat:
+        for m in history[-60:]:
+            with st.chat_message(m["role"], avatar=LOGO if m["role"] == "assistant" else None):
+                st.markdown(m["content"])
 
-    text = st.chat_input("Type your message, e.g. 'I am a farmer with 3 acres'")
+    last_reply = next((m["content"] for m in reversed(history) if m["role"] == "assistant"), None)
+    spoken = voice.voice_bar(language, last_reply, autospeak and st.session_state.pop("fresh_reply", False))
+    typed = st.chat_input("Type your message, e.g. 'I am a farmer with 3 acres'")
+    text = typed or spoken
     if text:
         memory.add_message(user["key"], "user", text)
-        with st.chat_message("user"):
+        with chat, st.chat_message("user"):
             st.markdown(text)
-        with st.chat_message("assistant", avatar=LOGO):
+        with chat, st.chat_message("assistant", avatar=LOGO):
             with st.spinner("Checking schemes..."):
                 reply, profile, pending = None, user["profile"], user["pending_field"]
                 if client is not None:
                     try:
                         u = {**user, "previous_visit": st.session_state.get("previous_visit")}
-                        reply, profile, pending = agent.claude_reply(client, u, history, text)
+                        reply, profile, pending = agent.claude_reply(client, u, history, text,
+                                                                     language=lang_name, voice=bool(spoken))
                     except Exception as e:  # network / key / rate-limit problems: fall back to guided mode
                         st.toast(f"AI service unavailable, using guided mode ({type(e).__name__}).")
                 if reply is None:
@@ -314,6 +330,7 @@ def page_chat(user, res):
             st.markdown(reply)
         memory.save_profile(user["key"], profile, pending)
         memory.add_message(user["key"], "assistant", reply)
+        st.session_state.fresh_reply = True
         st.rerun()
 
 

@@ -12,6 +12,7 @@ import android.app.DownloadManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.ConnectivityManager;
@@ -54,6 +55,7 @@ public class MainActivity extends Activity {
     private View offline;
     private String homeUrl;
     private String fallbackUrl;
+    private VoiceBridge voiceBridge;
     private String homeHost;
 
     private static final String PLACEHOLDER = "your-app.streamlit.app";
@@ -91,6 +93,8 @@ public class MainActivity extends Activity {
 
         web = new WebView(this);
         setUpWebView();
+        voiceBridge = new VoiceBridge(this, web, homeHost);
+        web.addJavascriptInterface(voiceBridge, "AndroidVoice");
         root.addView(web, match());
 
         offline = buildOfflineView();
@@ -362,5 +366,19 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (web != null) web.onResume();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == VoiceBridge.MIC_REQUEST && voiceBridge != null) {
+            voiceBridge.onPermissionResult(results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (voiceBridge != null) voiceBridge.destroy();
+        super.onDestroy();
     }
 }

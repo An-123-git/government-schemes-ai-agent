@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; font-family: "Source Sans Pro", "Segoe UI", sans-serif; }
+  .bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 4px 2px; }
+  button { border: none; border-radius: 999px; cursor: pointer; font-size: 16px; font-weight: 700;
+           display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; }
+  #mic { background: #138808; color: #fff; }
+  #mic.on { background: #C0392B; animation: pulse 1.2s infinite; }
+  #replay { background: #163572; color: #fff; border: 1px solid #2B4F92; padding: 10px 16px; font-size: 15px; }
+  #replay[hidden] { display: none; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(192,57,43,.6); } 100% { box-shadow: 0 0 0 14px rgba(192,57,43,0); } }
+  #status { color: #C9D6F0; font-size: 15px; min-height: 20px; flex: 1 1 200px; }
+  svg { width: 20px; height: 20px; fill: currentColor; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button id="mic" type="button" aria-label="Tap to speak">
+    <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+    <span id="micLabel">Tap to speak</span>
+  </button>
+  <button id="replay" type="button" hidden>&#128266; <span id="replayLabel">Listen again</span></button>
+  <div id="status"></div>
+</div>
+<script>
+(function () {
+  // ---- minimal Streamlit component protocol (no build step needed)
+  function send(type, data) {
+    window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: type }, data), "*");
+  }
+  function setValue(v) { send("streamlit:setComponentValue", { value: v, dataType: "json" }); }
+  function setHeight() { send("streamlit:setFrameHeight", { height: document.body.scrollHeight + 4 }); }
+
+  var A = window.AndroidVoice || null;              // native bridge inside the phone app
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  var args = {}, rec = null, listening = false, pollTimer = null, lastSpoken = null, audioEl = null;
+  var mic = document.getElementById("mic"), micLabel = document.getElementById("micLabel");
+  var replay = document.getElementById("replay"), statusEl = document.getElementById("status");
+
+  function t(k, d) { return (args.labels && args.labels[k]) || d; }
+  function status(s) { statusEl.textContent = s || ""; setHeight(); }
+  function nonce() { return Date.now() + "-" + Math.random().toString(36).slice(2, 8); }
+
+  function voicesList() {
+    if (A) { try { return JSON.parse(A.voices() || "[]"); } catch (e) { return []; } }
+    if (!window.speechSynthesis) return [];
+    return speechSynthesis.getVoices().map(function (v) { return v.lang.replace("_", "-"); });
+  }
+  var reported = false;
+  function reportCaps() {
+    if (reported) return;
+    var v = voicesList();
+    if (!A && window.speechSynthesis && v.length === 0) return;   // voices load async in browsers
+    reported = true;
+    setValue({ kind: "caps", id: nonce(), voices: v, android: !!A, stt: !!(A || SR) });
+  }
+
+  // ---- listening
+  function setListening(on) {
+    listening = on;
+    mic.classList.toggle("on", on);
+    micLabel.textContent = on ? t("stop", "Listening… tap to stop") : t("speak", "Tap to speak");
+  }
+  function finish(text) {
+    setListening(false);
+    text = (text || "").trim();
+    if (text) { status("“" + text + "”"); setValue({ kind: "speech", id: nonce(), text: text }); }
+    else status(t("nothing", "I didn't catch that. Please try again."));
+  }
+  function startListening() {
+    stopSpeaking();
+    var lang = args.lang || "en-IN";
+    if (A) {
+      A.listen(lang); setListening(true); status(t("listening", "Listening…"));
+      clearInterval(pollTimer);
+      pollTimer = setInterval(function () {
+        var r = {}; try { r = JSON.parse(A.poll() || "{}"); } catch (e) {}
+        if (r.partial) status(r.partial);
+        if (r.state === "done") { clearInterval(pollTimer); finish(r.text); }
+        if (r.state === "error") { clearInterval(pollTimer); setListening(false); status(r.message || t("nothing", "")); }
+      }, 300);
+      return;
+    }
+    if (!SR) { status(t("unsupported", "Voice typing works in Chrome or Edge.")); return; }
+    rec = new SR(); rec.lang = lang; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+    var finalText = "";
+    rec.onresult = function (e) {
+      var interim = "";
+      for (var i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) finalText += e.results[i][0].transcript; else interim += e.results[i][0].transcript;
+      }
+      status(finalText + interim);
+    };
+    rec.onerror = function (e) {
+      setListening(false);
+      status(e.error === "not-allowed" ? t("denied", "Please allow the microphone to talk.") : t("nothing", ""));
+    };
+    rec.onend = function () { if (listening) finish(finalText); };
+    rec.start(); setListening(true); status(t("listening", "Listening…"));
+  }
+  function stopListening() {
+    if (A) { A.stopListening(); return; }
+    if (rec) rec.stop();
+  }
+  mic.addEventListener("click", function () { listening ? stopListening() : startListening(); });
+
+  // ---- speaking
+  function stopSpeaking() {
+    if (A) { try { A.stopSpeaking(); } catch (e) {} }
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    if (audioEl) { audioEl.pause(); }
+  }
+  function speak() {
+    var s = args.say; if (!s || !s.text) return;
+    stopSpeaking();
+    if (s.audio) {                                 // server-made audio (device has no voice for this language)
+      audioEl = new Audio("data:audio/mpeg;base64," + s.audio);
+      audioEl.play().catch(function () { status(t("tapListen", "Tap “Listen again” to hear the reply.")); });
+      return;
+    }
+    if (A) { A.speak(s.text, s.lang); return; }
+    if (!window.speechSynthesis) return;
+    var u = new SpeechSynthesisUtterance(s.text); u.lang = s.lang;
+    var base = s.lang.split("-")[0];
+    var v = speechSynthesis.getVoices().filter(function (x) { return x.lang.replace("_", "-") === s.lang; })[0]
+         || speechSynthesis.getVoices().filter(function (x) { return x.lang.split(/[-_]/)[0] === base; })[0];
+    try { if (v) u.voice = v; } catch (err) {}
+    u.rate = 0.95;
+    speechSynthesis.speak(u);
+  }
+  replay.addEventListener("click", speak);
+
+  window.addEventListener("message", function (e) {
+    if (!e.data || e.data.type !== "streamlit:render") return;
+    args = e.data.args || {}; window.__voiceArgs = args;
+    micLabel.textContent = listening ? t("stop", "Listening… tap to stop") : t("speak", "Tap to speak");
+    document.getElementById("replayLabel").textContent = t("again", "Listen again");
+    replay.hidden = !(args.say && args.say.text);
+    if (args.autospeak && args.say && args.say.id && args.say.id !== lastSpoken) {
+      var key = "spoken:" + args.say.id + (args.say.audio ? ":a" : ""), seen = false;
+      try { seen = sessionStorage.getItem(key); sessionStorage.setItem(key, "1"); } catch (err) {}
+      lastSpoken = args.say.id + (args.say.audio ? ":a" : "");
+      if (!seen) speak();
+    }
+    reportCaps();
+    setHeight();
+  });
+  if (window.speechSynthesis) speechSynthesis.onvoiceschanged = reportCaps;
+  send("streamlit:componentReady", { apiVersion: 1 });
+  setTimeout(function () { if (!reported) { reported = true; setValue({ kind: "caps", id: nonce(), voices: voicesList(), android: !!A, stt: !!(A || SR) }); } }, 2500);
+  setHeight();
+})();
+</script>
+</body>
+</html>

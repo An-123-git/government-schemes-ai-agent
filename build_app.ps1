@@ -9,8 +9,8 @@ python -m pip install -r requirements-desktop.txt
 python -m PyInstaller --noconfirm --clean --windowed `
   --name GovSchemesAI `
   --icon images\icon.ico `
-  --add-data "app.py;." --add-data "agent.py;." --add-data "schemes.py;." --add-data "memory.py;." `
-  --add-data "images;images" --add-data ".streamlit\config.toml;.streamlit" `
+  --add-data "app.py;." --add-data "agent.py;." --add-data "schemes.py;." --add-data "memory.py;." --add-data "voice.py;." `
+  --add-data "images;images" --add-data "voice_component;voice_component" --add-data ".streamlit\config.toml;.streamlit" `
   --collect-all streamlit --collect-all altair --collect-all anthropic --collect-all webview `
   --copy-metadata streamlit `
   --hidden-import pandas --hidden-import sqlite3 --hidden-import win_install `
