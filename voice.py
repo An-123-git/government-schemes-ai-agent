@@ -147,6 +147,15 @@ def _bhashini_tts(text: str, lang_key: str) -> str | None:
         return None
 
 
+def _device_can_listen(code: str) -> bool:
+    """Whether this device's own speech recognition knows the language (the iPhone app lists its languages)."""
+    caps = st.session_state.get("voice_caps") or {}
+    langs = caps.get("sttLangs")
+    if langs is None:
+        return bool(caps.get("stt", True))
+    return code.lower() in {str(x).replace("_", "-").lower() for x in langs}
+
+
 def _device_has_voice(code: str) -> bool:
     caps = st.session_state.get("voice_caps")
     if not caps:
@@ -175,8 +184,8 @@ def voice_bar(listen_key: str, reply_key: str, last_reply: str | None, autospeak
     labels.update({"start": start, "end": end, "thinking": thinking, "speakingNow": speaking})
     caps = st.session_state.get("voice_caps") or {}
     # Listening: the device's own engine for languages it knows; Bhashini records and transcribes the rest
-    device_stt = caps.get("stt", True)
-    record = (not listen.native_speech or not device_stt) and bhashini.code_for(listen.key, "asr") is not None
+    record = (not listen.native_speech or not _device_can_listen(listen.stt)) \
+        and bhashini.code_for(listen.key, "asr") is not None
     say = None
     if last_reply:
         text = speakable(last_reply)

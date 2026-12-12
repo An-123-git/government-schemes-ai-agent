@@ -26,10 +26,14 @@ final class VoiceBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDe
         let langs = Array(Set(AVSpeechSynthesisVoice.speechVoices().map { $0.language })).sorted()
         let data = (try? JSONSerialization.data(withJSONObject: langs)) ?? Data("[]".utf8)
         let voices = String(data: data, encoding: .utf8) ?? "[]"
+        // Languages this iPhone can listen in, e.g. ["en-IN","hi-IN"]; the website uses Bhashini for the rest
+        let sttCodes = SFSpeechRecognizer.supportedLocales().map { $0.identifier.replacingOccurrences(of: "_", with: "-") }.sorted()
+        let sttData = (try? JSONSerialization.data(withJSONObject: sttCodes)) ?? Data("[]".utf8)
+        let stt = String(data: sttData, encoding: .utf8) ?? "[]"
         return """
         (function(){
           if (window.AndroidVoice || !window.webkit || !window.webkit.messageHandlers || !window.webkit.messageHandlers.voice) return;
-          var st = {state:"idle", text:"", partial:"", message:""}, speaking = false, voices = \(voices);
+          var st = {state:"idle", text:"", partial:"", message:""}, speaking = false, voices = \(voices), stt = \(stt);
           function post(m){ try { window.webkit.messageHandlers.voice.postMessage(m); } catch (e) {} }
           window.__iosVoiceUpdate = function(o){
             for (var k in o) { if (k === "speaking") speaking = o[k]; else st[k] = o[k]; }
@@ -41,7 +45,8 @@ final class VoiceBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDe
             speak: function(words, lang){ speaking = true; post({cmd:"speak", text:String(words || ""), lang:String(lang || "en-IN")}); },
             isSpeaking: function(){ return speaking; },
             stopSpeaking: function(){ speaking = false; post({cmd:"stopSpeaking"}); },
-            voices: function(){ return JSON.stringify(voices); }
+            voices: function(){ return JSON.stringify(voices); },
+            sttLangs: function(){ return JSON.stringify(stt); }
           };
         })();
         """

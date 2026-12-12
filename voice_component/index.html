@@ -70,7 +70,7 @@
     var v = voicesList();
     if (!force && v.length === 0) return;          // voices load a little later; try again
     reported = true;
-    setValue({ kind: "caps", id: nonce(), voices: v, android: !!A, stt: !!(A || SR), nav: (navigator.languages || [navigator.language || ""]).slice(0, 5) });
+    setValue({ kind: "caps", id: nonce(), voices: v, android: !!A, stt: !!(A || SR), sttLangs: sttLangs(), nav: (navigator.languages || [navigator.language || ""]).slice(0, 5) });
   }
 
   // ---- listening
@@ -106,6 +106,8 @@
     show(t("nothing", "I didn't catch that. Tap to try again."), "");
   }
   // ---- recording mode: capture the voice as 16 kHz WAV and let the server (Bhashini) understand it
+  // Languages the phone app can listen in (iPhone reports them; null = no list)
+  function sttLangs() { try { return (A && A.sttLangs) ? JSON.parse(A.sttLangs() || "null") : null; } catch (e) { return null; } }
   var recState = null;
   var QUIET_MS = (window.__quietMs || 60000);
   function wavBase64(chunks, inRate) {
@@ -146,6 +148,7 @@
     navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
       .then(function (stream) {
         var Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx();
+        if (ctx.resume) { try { ctx.resume(); } catch (e) {} }     // iPhones start audio paused
         var src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1);
         var r = { stream: stream, ctx: ctx, src: src, proc: proc, chunks: [], rate: ctx.sampleRate,
                   heard: false, quiet: 0, total: 0 };
